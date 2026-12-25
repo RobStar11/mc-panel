@@ -8,8 +8,14 @@
 - **D6 — Internationalization baseline:** UI starts in English; all user-facing strings must be externalized from the start so additional locales can be added cleanly.
 - **D7 — PR labels:** `type: feature`, `type: bug`, `type: refactor`, `type: docs`, `type: chore`, `type: security`; `area: backend`, `area: frontend`, `area: docker`, `area: database`, `area: i18n`, `area: ci`; `breaking-change`.
 - **D8 — Branch protection:** `main` requires pull requests and blocks direct pushes for collaborators, with owner bypass.
+- **D9 — HTTP stack:** Go standard `net/http` with the `chi` router; no full web framework. REST under `/api/v1`, with SSE planned for live updates.
+- **D10 — Persistence tooling:** `database/sql` + `sqlx`, `goose` embedded migrations per engine, `modernc.org/sqlite` (pure Go) and `pgx/v5`.
+- **D11 — Docker client:** Official Moby Go client (`github.com/moby/moby/client`) using standard Docker environment variables.
+- **D12 — Frontend tooling:** npm, Vite, Vue Router, Pinia, PrimeVue with the Aura theme, and a small `fetch` wrapper; Vitest + Vue Test Utils + jsdom for tests.
+- **D13 — Internationalization implementation:** `vue-i18n` with English (`en`) resources, stable backend codes, and locale-aware formatting.
 
 ## Open points
 
-- Database access library and migration tooling for supporting SQLite and PostgreSQL.
-- Internationalization library and backend message strategy.
+- Authentication and authorization model.
+- Remote Docker host support scope.
+- Docker image and Compose delivery layout.

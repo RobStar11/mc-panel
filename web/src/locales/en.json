@@ -1,0 +1,31 @@
+{
+  "app": {
+    "title": "mc-panel",
+    "tagline": "Minecraft server panel"
+  },
+  "status": {
+    "title": "System status",
+    "overallLabel": "Overall status",
+    "refresh": "Refresh",
+    "loading": "Checking status…",
+    "error": "Could not reach the panel API.",
+    "overall": {
+      "ok": "Operational",
+      "degraded": "Degraded",
+      "unhealthy": "Unhealthy"
+    },
+    "components": {
+      "database": "Database",
+      "docker": "Docker Engine"
+    },
+    "componentStatus": {
+      "ok": "Operational",
+      "unavailable": "Unavailable",
+      "error": "Error"
+    },
+    "engine": "Engine: {engine}",
+    "unknownEngine": "Unknown",
+    "databaseDescription": "Panel metadata and operational records.",
+    "dockerDescription": "Required to run and manage Minecraft servers."
+  }
+}

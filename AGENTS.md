@@ -20,12 +20,12 @@ Web panel to administer Minecraft servers running as Docker containers from the 
 
 - Repository: `https://github.com/RobStar11/mc-panel`, branch `main`, SHA-1.
 - License: Apache-2.0 (decided).
-- Stack: Go backend, Vue 3 + TypeScript + Vite frontend (decided).
-- Database: SQLite default, optional PostgreSQL selectable by the operator (decided).
-- i18n: UI starts in English; all user-facing strings must be externalized (decided).
+- Stack: Go backend (`net/http` + `chi`), Vue 3 + TypeScript + Vite frontend (decided).
+- Database: SQLite default via `modernc.org/sqlite`, optional PostgreSQL via `pgx/v5`, `sqlx`, and `goose` migrations (decided).
+- i18n: UI starts in English with `vue-i18n`; all user-facing strings must be externalized (decided).
 - PR labels: `type:` and `area:` taxonomy plus `breaking-change` (decided; see `CONTRIBUTING.md`).
 - Branch protection: `main` requires PRs and blocks direct pushes for collaborators, with owner bypass (decided).
-- Application scaffolding has not started yet.
+- Milestone 0 scaffold implemented: API health endpoint, configuration, migrations, Docker client ping, embedded frontend, and initial tests.
 
 ## Open points
 

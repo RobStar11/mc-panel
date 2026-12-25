@@ -17,4 +17,4 @@ Use one `type:` label and the applicable `area:` labels:
 
 ## Development setup
 
-Setup and test commands will be added once the project scaffold exists.
+Requires Go 1.27.5+, Node.js 24+, npm, and Docker Engine. See [README.md](README.md#development) for build, test, and run commands.
