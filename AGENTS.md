@@ -1,0 +1,32 @@
+# AGENTS.md
+
+Project requirements are in `docs/requirements.md`, decisions in `docs/decisions.md`, and architecture in `docs/architecture.md`. Read them before acting.
+
+## Non-negotiable rules
+
+- Never decide autonomously. Ask the user for agreement before proposing or proceeding.
+- Explain why a decision is good or bad before acting; offer alternatives with differences, pros, cons, and a recommendation.
+- Save decisions and findings in Engram and in the repository.
+- Never expose or include sensitive information: secrets, tokens, credentials, private data, local absolute paths, or session identifiers.
+- Never add AI/agent attribution, co-author trailers, or session identifiers to commits, PRs, files, or comments for the repository owner. Do not add a repository-wide rule forbidding other contributors from choosing their own co-author trailers.
+- Keep Markdown files precise, concise, and easy to read.
+- Keep the codebase easy for a human to understand and edit without an AI agent.
+
+## Project scope
+
+Web panel to administer Minecraft servers running as Docker containers from the unmodified `itzg/docker-minecraft-server` image, with optional `itzg/mc-router` and `itzg/docker-mc-backup` integration. The panel runs in Docker (primary) or as a standalone binary; standalone mode still needs Docker Engine access. Must support x86 and ARM and multiple Linux distributions. See `docs/requirements.md`.
+
+## Status
+
+- Repository: `https://github.com/RobStar11/mc-panel`, branch `main`, SHA-1.
+- License: Apache-2.0 (decided).
+- Stack: Go backend, Vue 3 + TypeScript + Vite frontend (decided).
+- Database: SQLite default, optional PostgreSQL selectable by the operator (decided).
+- i18n: UI starts in English; all user-facing strings must be externalized (decided).
+- PR labels: `type:` and `area:` taxonomy plus `breaking-change` (decided; see `CONTRIBUTING.md`).
+- Branch protection: `main` requires PRs and blocks direct pushes for collaborators, with owner bypass (decided).
+- Application scaffolding has not started yet.
+
+## Open points
+
+See `docs/decisions.md`.
