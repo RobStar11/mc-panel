@@ -1,0 +1,129 @@
+package httpapi
+
+import (
+	"context"
+	"io/fs"
+	"log/slog"
+	"net/http"
+	"time"
+
+	"github.com/RobStar11/mc-panel/internal/database"
+	"github.com/go-chi/chi/v5"
+	"github.com/go-chi/chi/v5/middleware"
+	"github.com/jmoiron/sqlx"
+)
+
+type DockerPinger interface {
+	Ping(ctx context.Context) error
+}
+
+type Deps struct {
+	DB       *sqlx.DB
+	DBDriver database.Driver
+	Docker   DockerPinger
+	Frontend fs.FS
+	Logger   *slog.Logger
+}
+
+func NewRouter(deps Deps) http.Handler {
+	logger := deps.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
+
+	router := chi.NewRouter()
+	router.Use(middleware.RequestID)
+	router.Use(requestLogger(logger))
+	router.Use(recoverer(logger))
+	router.Use(middleware.CleanPath)
+
+	router.Route("/api", func(r chi.Router) {
+		r.Route("/v1", func(r chi.Router) {
+			r.Get("/health", healthHandler(deps.DB, deps.DBDriver, deps.Docker, logger))
+			r.NotFound(apiNotFound)
+		})
+		r.NotFound(apiNotFound)
+	})
+
+	router.Handle("/*", staticHandler(deps.Frontend))
+	return router
+}
+
+func apiNotFound(w http.ResponseWriter, _ *http.Request) {
+	writeJSON(w, http.StatusNotFound, errorResponse{Error: "not_found"})
+}
+
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+	bytes  int
+}
+
+func (r *statusRecorder) WriteHeader(status int) {
+	if r.status == 0 {
+		r.status = status
+	}
+	r.ResponseWriter.WriteHeader(status)
+}
+
+func (r *statusRecorder) Write(p []byte) (int, error) {
+	if r.status == 0 {
+		r.status = http.StatusOK
+	}
+	n, err := r.ResponseWriter.Write(p)
+	r.bytes += n
+	return n, err
+}
+
+func (r *statusRecorder) Flush() {
+	if flusher, ok := r.ResponseWriter.(http.Flusher); ok {
+		flusher.Flush()
+	}
+}
+
+func (r *statusRecorder) Unwrap() http.ResponseWriter {
+	return r.ResponseWriter
+}
+
+func requestLogger(logger *slog.Logger) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			start := time.Now()
+			recorder := &statusRecorder{ResponseWriter: w}
+			next.ServeHTTP(recorder, r)
+
+			status := recorder.status
+			if status == 0 {
+				status = http.StatusOK
+			}
+			logger.Info("http request",
+				"request_id", middleware.GetReqID(r.Context()),
+				"method", r.Method,
+				"path", r.URL.Path,
+				"status", status,
+				"bytes", recorder.bytes,
+				"duration_ms", time.Since(start).Milliseconds(),
+			)
+		})
+	}
+}
+
+func recoverer(logger *slog.Logger) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			defer func() {
+				if recovered := recover(); recovered != nil {
+					logger.Error("recovered panic",
+						"request_id", middleware.GetReqID(r.Context()),
+						"panic", recovered,
+					)
+					if recorder, ok := w.(*statusRecorder); ok && recorder.status != 0 {
+						return
+					}
+					writeJSON(w, http.StatusInternalServerError, errorResponse{Error: "internal_error"})
+				}
+			}()
+			next.ServeHTTP(w, r)
+		})
+	}
+}

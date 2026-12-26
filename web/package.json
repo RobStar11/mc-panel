@@ -1,0 +1,36 @@
+{
+  "name": "mc-panel-web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "@primeuix/themes": "^3.1.1",
+    "pinia": "^4.1.1",
+    "primevue": "^5.0.6",
+    "vue": "^3.5.48",
+    "vue-i18n": "^11.6.0",
+    "vue-router": "^5.7.7"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5",
+    "@vitejs/plugin-vue": "^6.1.2",
+    "@vue/test-utils": "^2.6.0",
+    "jsdom": "^31.3.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2",
+    "vue-tsc": "^3.4.4"
+  },
+  "overrides": {
+    "editorconfig": "^4.0.3",
+    "glob": "^15.0.14",
+    "minimatch": "^11.0.26"
+  }
+}

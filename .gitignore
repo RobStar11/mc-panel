@@ -1,0 +1,21 @@
+# Local binaries
+/mc-panel
+/bin/
+/dist/
+
+# Local data
+/mc-panel.db
+/mc-panel.db-*
+/data/
+
+# Environment and secrets
+.env
+
+# Frontend dependencies and build output
+/web/node_modules/
+/web/dist/*
+!/web/dist/.gitkeep
+
+# Test and coverage output
+coverage.out
+*.cover
