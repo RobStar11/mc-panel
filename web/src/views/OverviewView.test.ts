@@ -1,14 +1,14 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
-import PrimeVue from 'primevue/config'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import i18n from '../locales'
+import { createPanelVuetify } from '../plugins/vuetify'
 import OverviewView from './OverviewView.vue'
 
 function mountView() {
   return mount(OverviewView, {
     global: {
-      plugins: [createPinia(), PrimeVue, i18n],
+      plugins: [createPinia(), createPanelVuetify(), i18n],
     },
   })
 }

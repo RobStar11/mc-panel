@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import vue from '@vitejs/plugin-vue'
 import type { Plugin } from 'vite'
 import { defineConfig } from 'vitest/config'
+import vuetify from 'vite-plugin-vuetify'
 
 function keepDistPlaceholder(): Plugin {
   return {
@@ -14,7 +15,7 @@ function keepDistPlaceholder(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [vue(), keepDistPlaceholder()],
+  plugins: [vue(), vuetify({ autoImport: true }), keepDistPlaceholder()],
   server: {
     proxy: {
       '/api': 'http://localhost:8080',
@@ -22,5 +23,10 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    server: {
+      deps: {
+        inline: ['vuetify'],
+      },
+    },
   },
 })
