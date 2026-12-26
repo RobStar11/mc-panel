@@ -5,6 +5,9 @@ Milestone 0 foundation. Feature domains are added as they are implemented.
 ## Repository layout
 
 ```text
+Dockerfile           multi-stage image: web build, Go build, distroless runtime
+docker-compose.yml   Compose service with persistent data volume
+docker-compose.socket.yml  opt-in host Docker socket override
 cmd/mc-panel/        Go entry point
 internal/app/        startup, dependency wiring, graceful shutdown
 internal/config/     flags and environment configuration
@@ -23,6 +26,8 @@ web/                 Vue 3 + TypeScript + Vite frontend
 ## Panel
 
 A single Go binary serves the API and the compiled Vue 3 + TypeScript frontend embedded as static assets. It runs in Docker (primary mode) or directly on the host. Standalone mode still requires access to a Docker Engine that runs the managed servers.
+
+The Docker image is built in stages: Node builds the frontend, Go builds the binary with the embedded assets, and the runtime is distroless and non-root. Panel data lives under `/data` on a named Compose volume. The default Compose service does not mount the host Docker socket; Docker Engine access is granted explicitly through the socket override or a remote `DOCKER_HOST`.
 
 ## Backend
 

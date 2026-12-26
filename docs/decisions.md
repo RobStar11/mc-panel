@@ -13,9 +13,9 @@
 - **D11 — Docker client:** Official Moby Go client (`github.com/moby/moby/client`) using standard Docker environment variables.
 - **D12 — Frontend tooling:** npm, Vite, Vue Router, Pinia, PrimeVue with the Aura theme, and a small `fetch` wrapper; Vitest + Vue Test Utils + jsdom for tests.
 - **D13 — Internationalization implementation:** `vue-i18n` with English (`en`) resources, stable backend codes, and locale-aware formatting.
+- **D14 — Docker delivery:** Multi-stage image (Node frontend build, Go build, distroless non-root runtime) with `docker-compose.yml` storing SQLite in a named volume under `/data`. Docker Engine access uses standard Docker environment variables via `DOCKER_HOST`; the host Docker socket is not mounted by default and is available only through the explicit `docker-compose.socket.yml` override.
 
 ## Open points
 
 - Authentication and authorization model.
 - Remote Docker host support scope.
-- Docker image and Compose delivery layout.
