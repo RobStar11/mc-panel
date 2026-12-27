@@ -6,7 +6,7 @@ Planned features include backups, logs and console, start/stop/restart, player a
 
 ## Status
 
-Milestone 0 scaffold: Go API with health endpoint, embedded SQLite/PostgreSQL migrations, Docker Engine check, embedded Vue 3 UI, and English i18n resources. Server management features are not implemented yet. See [architecture](docs/architecture.md) and [decisions](docs/decisions.md).
+Milestone 0 scaffold: Go API with health endpoint, embedded SQLite/PostgreSQL migrations, Docker Engine check, embedded Vue 3 UI, and English i18n resources. Multi-stage Dockerfile and Compose files are included. Server management features are not implemented yet. See [architecture](docs/architecture.md) and [decisions](docs/decisions.md).
 
 ## Requirements
 
@@ -41,6 +41,24 @@ Run locally and open `http://localhost:8080`:
 ```
 
 For frontend hot reload, run `go run ./cmd/mc-panel` and `npm run dev` in `web/`; Vite proxies `/api` to port `8080`.
+
+### Run with Docker
+
+```sh
+docker compose up --build -d
+curl http://localhost:8080/api/v1/health
+```
+
+The image builds the frontend and backend in stages and runs as a non-root user on a distroless runtime. SQLite data is stored in a named Compose volume. The default service does not mount the host Docker socket, so Docker reports as unavailable until Engine access is configured.
+
+To use the local Docker Engine, add the opt-in socket override. Mounting the socket gives the container root-equivalent control over the host Docker daemon:
+
+```sh
+DOCKER_GID="$(stat -c '%g' /var/run/docker.sock)" \
+  docker compose -f docker-compose.yml -f docker-compose.socket.yml up --build -d
+```
+
+Set `MC_PANEL_PORT` to change the host port (default `8080`), or `DOCKER_HOST` to use a remote Docker Engine. `docker compose down` stops the panel and keeps data; `docker compose down -v` also removes the data volume.
 
 ## Configuration
 

@@ -1,0 +1,12 @@
+.git
+.atl
+.engram
+.env
+mc-panel
+mc-panel.db
+mc-panel.db-*
+data
+web/node_modules
+web/dist
+coverage.out
+*.cover

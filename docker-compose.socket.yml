@@ -1,0 +1,10 @@
+# Optional local Docker Engine access. Mounting the host socket gives this
+# container root-equivalent control over the host Docker daemon.
+services:
+  mc-panel:
+    environment:
+      DOCKER_HOST: unix:///var/run/docker.sock
+    group_add:
+      - "${DOCKER_GID:?set DOCKER_GID to the group id of /var/run/docker.sock}"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock

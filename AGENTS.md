@@ -26,6 +26,7 @@ Web panel to administer Minecraft servers running as Docker containers from the 
 - PR labels: `type:` and `area:` taxonomy plus `breaking-change` (decided; see `CONTRIBUTING.md`).
 - Branch protection: `main` requires PRs and blocks direct pushes for collaborators, with owner bypass (decided).
 - Milestone 0 scaffold implemented: API health endpoint, configuration, migrations, Docker client ping, embedded frontend, and initial tests.
+- Docker delivery added: multi-stage Dockerfile, default Compose service, and opt-in socket override.
 
 ## Open points
 
