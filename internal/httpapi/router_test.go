@@ -33,6 +33,9 @@ func testDB(t *testing.T) *sqlx.DB {
 	if err != nil {
 		t.Fatalf("database.Open() error = %v", err)
 	}
+	if _, err := database.Migrate(context.Background(), db, database.DriverSQLite, slog.New(slog.NewTextHandler(io.Discard, nil))); err != nil {
+		t.Fatalf("database.Migrate() error = %v", err)
+	}
 	t.Cleanup(func() {
 		_ = db.Close()
 	})
