@@ -7,6 +7,7 @@ Milestone 0 foundation. Feature domains are added as they are implemented.
 ```text
 Dockerfile           multi-stage image: web build, Go build, distroless runtime
 docker-compose.yml   Compose service with persistent data volume
+docker-compose.postgres.yml  optional PostgreSQL service override
 docker-compose.socket.yml  opt-in host Docker socket override
 cmd/mc-panel/        Go entry point
 internal/app/        startup, dependency wiring, graceful shutdown
@@ -40,7 +41,7 @@ The Docker image is built in stages: Node builds the frontend, Go builds the bin
 
 ## Persistence
 
-SQLite is embedded by default; PostgreSQL is optional and selectable through configuration. The application database stores panel metadata and operational records. Minecraft server files, worlds, logs, and backups stay in Docker volumes or host directories.
+SQLite is embedded by default; PostgreSQL is optional and selectable through configuration. The optional `docker-compose.postgres.yml` override runs a bundled PostgreSQL service and configures the panel for it. The application database stores panel metadata and operational records. Minecraft server files, worlds, logs, and backups stay in Docker volumes or host directories.
 
 - SQLite uses `modernc.org/sqlite` (pure Go, CGO-free, x86 and ARM) with WAL mode, a busy timeout, and foreign keys enabled per connection through the DSN.
 - PostgreSQL uses `pgx/v5` through `database/sql`.

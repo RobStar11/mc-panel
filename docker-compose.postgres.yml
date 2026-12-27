@@ -1,0 +1,30 @@
+# Optional PostgreSQL backend. Enable with:
+#   docker compose -f docker-compose.yml -f docker-compose.postgres.yml up -d
+# Set POSTGRES_PASSWORD and optionally POSTGRES_USER and POSTGRES_DB in .env
+# or the shell. URL-encode special characters in POSTGRES_PASSWORD.
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: "${POSTGRES_USER:-mcpanel}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD for PostgreSQL}"
+      POSTGRES_DB: "${POSTGRES_DB:-mcpanel}"
+    volumes:
+      - mc-panel-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  mc-panel:
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      MC_PANEL_DB_DRIVER: postgres
+      # URL-encode special characters in POSTGRES_PASSWORD.
+      MC_PANEL_DB_DSN: "postgres://${POSTGRES_USER:-mcpanel}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD for PostgreSQL}@db:5432/${POSTGRES_DB:-mcpanel}?sslmode=disable"
+
+volumes:
+  mc-panel-postgres:

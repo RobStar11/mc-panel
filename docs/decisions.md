@@ -15,6 +15,7 @@
 - **D13 — Internationalization implementation:** `vue-i18n` with English (`en`) resources, stable backend codes, and locale-aware formatting.
 - **D14 — Docker delivery:** Multi-stage image (Node frontend build, Go build, distroless non-root runtime) with `docker-compose.yml` storing SQLite in a named volume under `/data`. Docker Engine access uses standard Docker environment variables via `DOCKER_HOST`; the host Docker socket is not mounted by default and is available only through the explicit `docker-compose.socket.yml` override.
 - **D15 — Agent skill:** Ponytail is vendored as a project skill at `.opencode/skills/ponytail/SKILL.md` (MIT, from `@dietrichgebert/ponytail` 5.4.0) and is mandatory for all agents through `AGENTS.md`; default level `full`.
+- **D16 — PostgreSQL Compose option:** The default `docker-compose.yml` remains SQLite-only. `docker-compose.postgres.yml` adds a bundled PostgreSQL service and sets the panel driver and DSN from `POSTGRES_USER`, `POSTGRES_PASSWORD`, and `POSTGRES_DB`; the README documents the optional credentials.
 
 ## Open points
 
