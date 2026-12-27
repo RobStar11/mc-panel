@@ -1,15 +1,35 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import LoginView from '../views/LoginView.vue'
 import OverviewView from '../views/OverviewView.vue'
+import { useAuthStore } from '../stores/auth'
 
 const router = createRouter({
   history: createWebHistory(),
   routes: [
     {
+      path: '/login',
+      name: 'login',
+      component: LoginView,
+    },
+    {
       path: '/',
       name: 'overview',
       component: OverviewView,
+      meta: { requiresAuth: true },
     },
   ],
+})
+
+router.beforeEach(async (to) => {
+  const auth = useAuthStore()
+  await auth.initialize()
+  if (to.meta.requiresAuth === true && !auth.authenticated) {
+    return { name: 'login' }
+  }
+  if (to.name === 'login' && auth.authenticated) {
+    return { name: 'overview' }
+  }
+  return true
 })
 
 export default router

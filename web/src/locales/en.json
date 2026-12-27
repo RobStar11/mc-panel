@@ -3,6 +3,29 @@
     "title": "mc-panel",
     "tagline": "Minecraft server panel"
   },
+  "auth": {
+    "loginTitle": "Sign in",
+    "loginDescription": "Sign in to manage your Minecraft servers.",
+    "setupTitle": "Create administrator",
+    "setupDescription": "Set up the local administrator account before exposing this panel to a network.",
+    "username": "Username",
+    "password": "Password",
+    "confirmPassword": "Confirm password",
+    "loginSubmit": "Sign in",
+    "setupSubmit": "Create administrator",
+    "logout": "Sign out",
+    "errors": {
+      "invalid_request": "Enter a username and password.",
+      "invalid_username": "Use 3-32 letters, numbers, dots, dashes, or underscores.",
+      "invalid_password": "Use at least 12 characters.",
+      "invalid_credentials": "Invalid username or password.",
+      "setup_complete": "Initial setup is already complete. Sign in instead.",
+      "rate_limited": "Too many attempts. Wait a minute and try again.",
+      "password_mismatch": "Passwords do not match.",
+      "network_error": "Could not reach the panel API.",
+      "unknown": "Something went wrong."
+    }
+  },
   "status": {
     "title": "System status",
     "overallLabel": "Overall status",
