@@ -7,7 +7,7 @@ Milestone 0 foundation. Feature domains are added as they are implemented.
 ```text
 Dockerfile           multi-stage image: web build, Go build, distroless runtime
 docker-compose.yml   Compose service with persistent data volume
-docker-compose.socket.yml  opt-in host Docker socket override
+docker-compose.socket.yml  opt-in dedicated Docker Engine socket override
 cmd/mc-panel/        Go entry point
 internal/app/        startup, dependency wiring, graceful shutdown
 internal/config/     flags and environment configuration
@@ -27,7 +27,7 @@ web/                 Vue 3 + TypeScript + Vite frontend
 
 A single Go binary serves the API and the compiled Vue 3 + TypeScript frontend embedded as static assets. It runs in Docker (primary mode) or directly on the host. Standalone mode still requires access to a Docker Engine that runs the managed servers.
 
-The Docker image is built in stages: Node builds the frontend, Go builds the binary with the embedded assets, and the runtime is distroless and non-root. Panel data lives under `/data` on a named Compose volume. The default Compose service does not mount the host Docker socket; Docker Engine access is granted explicitly through the socket override or a remote `DOCKER_HOST`.
+The Docker image is built in stages: Node builds the frontend, Go builds the binary with the embedded assets, and the runtime is distroless and non-root. Panel data lives under `/data` on a named Compose volume. No Docker socket is mounted by default. The panel connects to a dedicated Docker Engine through `DOCKER_HOST`; the opt-in socket override is only for a dedicated Engine's socket, such as a dedicated rootless daemon.
 
 ## Backend
 
@@ -48,6 +48,8 @@ SQLite is embedded by default; PostgreSQL is optional and selectable through con
 ## Minecraft runtime
 
 Every managed Minecraft server is a Docker container running the unmodified `itzg/docker-minecraft-server` image. The panel controls servers through the Docker Engine API using the official Moby Go client (`github.com/moby/moby/client`), configured from standard Docker environment variables. Optional `itzg/mc-router` and `itzg/docker-mc-backup` integration is also Docker-based.
+
+The panel assumes a dedicated Docker Engine per panel (a separate VM or a dedicated rootless daemon); shared host daemons and socket proxies are unsupported. Panel-managed containers carry `mc-panel.managed=true` and `mc-panel.server-id=<id>` labels. The Docker adapter filters container lists by these labels and rejects inspect or actions on unowned containers as defense in depth.
 
 ## Frontend
 

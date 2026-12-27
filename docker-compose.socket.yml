@@ -1,10 +1,10 @@
-# Optional local Docker Engine access. Mounting the host socket gives this
-# container root-equivalent control over the host Docker daemon.
+# Optional socket access to a dedicated Docker Engine (for example a
+# dedicated rootless daemon). Never mount a shared host daemon socket.
 services:
   mc-panel:
     environment:
       DOCKER_HOST: unix:///var/run/docker.sock
     group_add:
-      - "${DOCKER_GID:?set DOCKER_GID to the group id of /var/run/docker.sock}"
+      - "${DOCKER_GID:?set DOCKER_GID to the group id of the dedicated Engine socket}"
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
+      - "${MC_PANEL_DOCKER_SOCKET:?set MC_PANEL_DOCKER_SOCKET to the dedicated Engine socket}:/var/run/docker.sock"

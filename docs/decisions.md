@@ -14,8 +14,8 @@
 - **D12 — Frontend tooling:** npm, Vite, Vue Router, Pinia, PrimeVue with the Aura theme, and a small `fetch` wrapper; Vitest + Vue Test Utils + jsdom for tests.
 - **D13 — Internationalization implementation:** `vue-i18n` with English (`en`) resources, stable backend codes, and locale-aware formatting.
 - **D14 — Docker delivery:** Multi-stage image (Node frontend build, Go build, distroless non-root runtime) with `docker-compose.yml` storing SQLite in a named volume under `/data`. Docker Engine access uses standard Docker environment variables via `DOCKER_HOST`; the host Docker socket is not mounted by default and is available only through the explicit `docker-compose.socket.yml` override.
+- **D17 — Docker isolation:** The panel connects only to a dedicated Docker Engine per panel through `DOCKER_HOST` (a separate VM or a dedicated rootless daemon); shared host daemons and socket proxies are unsupported, and `docker-compose.socket.yml` mounts a dedicated Engine socket. Panel-managed containers carry `mc-panel.managed=true` and `mc-panel.server-id=<id>` labels; the Docker adapter filters lists by labels and rejects inspect or actions on unowned containers as defense in depth.
 
 ## Open points
 
 - Authentication and authorization model.
-- Remote Docker host support scope.
