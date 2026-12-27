@@ -49,14 +49,22 @@ docker compose up --build -d
 curl http://localhost:8080/api/v1/health
 ```
 
-The image builds the frontend and backend in stages and runs as a non-root user on a distroless runtime. SQLite data is stored in a named Compose volume. The default service does not mount the host Docker socket, so Docker reports as unavailable until Engine access is configured.
+The image builds the frontend and backend in stages and runs as a non-root user on a distroless runtime. SQLite data is stored in a named Compose volume. No Docker socket is mounted by default, so Docker reports as unavailable until access to a dedicated Engine is configured.
 
-To use the local Docker Engine, add the opt-in socket override. Mounting the socket gives the container root-equivalent control over the host Docker daemon:
+### Docker Engine isolation
+
+The panel must connect to a dedicated Docker Engine that runs only its containers. A shared host daemon or socket proxy is not a security boundary.
+
+- Separate VM or host: run Docker Engine there and point `DOCKER_HOST` at it (for example `tcp://engine.example:2376` with `DOCKER_TLS_VERIFY=1` and a read-only `DOCKER_CERT_PATH` mount).
+- Dedicated rootless daemon on the panel host: mount only that daemon's socket with the opt-in override. Do not mount the shared `/var/run/docker.sock`.
 
 ```sh
-DOCKER_GID="$(stat -c '%g' /var/run/docker.sock)" \
+MC_PANEL_DOCKER_SOCKET="$XDG_RUNTIME_DIR/docker.sock" \
+  DOCKER_GID="$(stat -c '%g' "$MC_PANEL_DOCKER_SOCKET")" \
   docker compose -f docker-compose.yml -f docker-compose.socket.yml up --build -d
 ```
+
+Panel-managed containers carry the labels `mc-panel.managed=true` and `mc-panel.server-id=<id>`. The Docker adapter lists and inspects only containers with both labels and rejects actions on unowned containers. Labels are defense in depth, not a sandbox.
 
 To use PostgreSQL instead of SQLite, set `POSTGRES_PASSWORD` and optionally `POSTGRES_USER` and `POSTGRES_DB` in `.env` or the shell, then start with the PostgreSQL override:
 
@@ -74,7 +82,7 @@ docker compose -f docker-compose.yml -f docker-compose.postgres.yml up --build -
 
 The override adds a bundled PostgreSQL service and sets the panel database driver and DSN automatically. Data lives in a separate named volume. Start without the override to return to SQLite. URL-encode special characters in `POSTGRES_PASSWORD`.
 
-Set `MC_PANEL_PORT` to change the host port (default `8080`), or `DOCKER_HOST` to use a remote Docker Engine. `docker compose down` stops the panel and keeps data; `docker compose down -v` also removes the data volume.
+Set `MC_PANEL_PORT` to change the host port (default `8080`). `docker compose down` stops the panel and keeps data; `docker compose down -v` also removes the data volume.
 
 ## Configuration
 
