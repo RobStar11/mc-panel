@@ -19,3 +19,6 @@
 # Test and coverage output
 coverage.out
 *.cover
+
+# Local agent tooling state
+/.atl/

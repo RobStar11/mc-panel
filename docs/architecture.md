@@ -19,6 +19,7 @@ migrations/          SQL migrations per engine (sqlite, postgres)
 web/                 Vue 3 + TypeScript + Vite frontend
   src/api/           fetch client and API types
   src/locales/       translation resources
+  src/plugins/       Vuetify setup and theme configuration
   src/router/        Vue Router routes
   src/stores/        Pinia stores
   src/views/         route views
@@ -52,7 +53,7 @@ Every managed Minecraft server is a Docker container running the unmodified `itz
 
 ## Frontend
 
-Vue 3 + TypeScript + Vite built with npm. PrimeVue provides components with the Aura theme; Pinia holds client state, Vue Router handles client-side routes, and a small `fetch` wrapper handles API requests. The build outputs to `web/dist`, which the Go binary embeds. The Go server serves static files and falls back to `index.html` for client-side routes without intercepting `/api`. During development, Vite proxies `/api` to the local Go server.
+Vue 3 + TypeScript + Vite built with npm. Vuetify (MIT) provides components and theme support, with configuration centralized in `web/src/plugins/vuetify.ts`; Pinia holds client state, Vue Router handles client-side routes, and a small `fetch` wrapper handles API requests. The build outputs to `web/dist`, which the Go binary embeds. The Go server serves static files and falls back to `index.html` for client-side routes without intercepting `/api`. During development, Vite proxies `/api` to the local Go server.
 
 ## Internationalization
 
