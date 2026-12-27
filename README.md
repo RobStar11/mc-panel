@@ -6,7 +6,7 @@ Planned features include backups, logs and console, start/stop/restart, player a
 
 ## Status
 
-Milestone 0 scaffold: Go API with health endpoint, embedded SQLite/PostgreSQL migrations, Docker Engine check, embedded Vue 3 UI, and English i18n resources. Multi-stage Dockerfile and Compose files are included. Server management features are not implemented yet. See [architecture](docs/architecture.md) and [decisions](docs/decisions.md).
+Milestone 0 scaffold plus authentication: Go API with health endpoint, embedded SQLite/PostgreSQL migrations, Docker Engine check, embedded Vue 3 UI with English i18n, first-run admin setup, sessions, CSRF protection, rate limiting, and security headers. Multi-stage Dockerfile and Compose files are included. Server management features are not implemented yet. See [architecture](docs/architecture.md) and [decisions](docs/decisions.md).
 
 ## Requirements
 
@@ -41,6 +41,23 @@ Run locally and open `http://localhost:8080`:
 ```
 
 For frontend hot reload, run `go run ./cmd/mc-panel` and `npm run dev` in `web/`; Vite proxies `/api` to port `8080`.
+
+### First-run setup and authentication
+
+On first start with an empty database, open the panel and create the local administrator account. Setup is available only until the first user exists; there are no default credentials. Complete setup before exposing the panel to a network.
+
+- Passwords require at least 12 characters and are stored as PBKDF2-HMAC-SHA256 hashes.
+- Sessions use an `HttpOnly`/`SameSite=Strict` cookie; authenticated mutations also require the `X-CSRF-Token` value returned by login or session lookup.
+- `GET /api/v1/health` stays public; the management UI redirects to `/login` without a session.
+- Users include a `role` field (`admin` initially) so additional users and roles can be added later.
+
+To test the backend and frontend checks:
+
+```sh
+go test ./...
+go vet ./...
+cd web && npm test && npm run typecheck && npm run build
+```
 
 ### Run with Docker
 
@@ -99,7 +116,11 @@ Docker connection settings use standard Docker environment variables: `DOCKER_HO
 
 ## API
 
-- `GET /api/v1/health` reports database and Docker status.
+- `GET /api/v1/health` reports database and Docker status (public).
+- `GET /api/v1/auth/status` reports whether initial setup is still required (public).
+- `POST /api/v1/auth/setup` creates the initial administrator when no users exist.
+- `POST /api/v1/auth/login` and `POST /api/v1/auth/logout` start and end a session.
+- `GET /api/v1/auth/session` returns the current user and CSRF token (requires a session).
 
 ## How it works
 
