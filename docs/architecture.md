@@ -7,6 +7,7 @@ Milestone 0 foundation. Feature domains are added as they are implemented.
 ```text
 Dockerfile           multi-stage image: web build, Go build, distroless runtime
 docker-compose.yml   Compose service with persistent data volume
+docker-compose.postgres.yml  optional PostgreSQL service override
 docker-compose.socket.yml  opt-in dedicated Docker Engine socket override
 cmd/mc-panel/        Go entry point
 internal/app/        startup, dependency wiring, graceful shutdown
@@ -18,6 +19,7 @@ migrations/          SQL migrations per engine (sqlite, postgres)
 web/                 Vue 3 + TypeScript + Vite frontend
   src/api/           fetch client and API types
   src/locales/       translation resources
+  src/plugins/       Vuetify setup and theme configuration
   src/router/        Vue Router routes
   src/stores/        Pinia stores
   src/views/         route views
@@ -39,7 +41,7 @@ The Docker image is built in stages: Node builds the frontend, Go builds the bin
 
 ## Persistence
 
-SQLite is embedded by default; PostgreSQL is optional and selectable through configuration. The application database stores panel metadata and operational records. Minecraft server files, worlds, logs, and backups stay in Docker volumes or host directories.
+SQLite is embedded by default; PostgreSQL is optional and selectable through configuration. The optional `docker-compose.postgres.yml` override runs a bundled PostgreSQL service and configures the panel for it. The application database stores panel metadata and operational records. Minecraft server files, worlds, logs, and backups stay in Docker volumes or host directories.
 
 - SQLite uses `modernc.org/sqlite` (pure Go, CGO-free, x86 and ARM) with WAL mode, a busy timeout, and foreign keys enabled per connection through the DSN.
 - PostgreSQL uses `pgx/v5` through `database/sql`.
@@ -53,7 +55,7 @@ The panel assumes a dedicated Docker Engine per panel (a separate VM or a dedica
 
 ## Frontend
 
-Vue 3 + TypeScript + Vite built with npm. PrimeVue provides components with the Aura theme; Pinia holds client state, Vue Router handles client-side routes, and a small `fetch` wrapper handles API requests. The build outputs to `web/dist`, which the Go binary embeds. The Go server serves static files and falls back to `index.html` for client-side routes without intercepting `/api`. During development, Vite proxies `/api` to the local Go server.
+Vue 3 + TypeScript + Vite built with npm. Vuetify (MIT) provides components and theme support, with configuration centralized in `web/src/plugins/vuetify.ts`; Pinia holds client state, Vue Router handles client-side routes, and a small `fetch` wrapper handles API requests. The build outputs to `web/dist`, which the Go binary embeds. The Go server serves static files and falls back to `index.html` for client-side routes without intercepting `/api`. During development, Vite proxies `/api` to the local Go server.
 
 ## Internationalization
 

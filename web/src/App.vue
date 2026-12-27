@@ -6,7 +6,7 @@ const { t } = useI18n()
 </script>
 
 <template>
-  <div class="app-shell">
+  <v-app>
     <header class="app-header">
       <span class="brand">{{ t('app.title') }}</span>
       <span class="muted">{{ t('app.tagline') }}</span>
@@ -14,5 +14,5 @@ const { t } = useI18n()
     <main class="app-main">
       <RouterView />
     </main>
-  </div>
+  </v-app>
 </template>

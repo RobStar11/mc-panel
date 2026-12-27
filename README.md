@@ -66,6 +66,22 @@ MC_PANEL_DOCKER_SOCKET="$XDG_RUNTIME_DIR/docker.sock" \
 
 Panel-managed containers carry the labels `mc-panel.managed=true` and `mc-panel.server-id=<id>`. The Docker adapter lists and inspects only containers with both labels and rejects actions on unowned containers. Labels are defense in depth, not a sandbox.
 
+To use PostgreSQL instead of SQLite, set `POSTGRES_PASSWORD` and optionally `POSTGRES_USER` and `POSTGRES_DB` in `.env` or the shell, then start with the PostgreSQL override:
+
+```sh
+# .env (ignored by Git)
+POSTGRES_PASSWORD=choose-a-strong-password
+# Optional; these are the defaults:
+# POSTGRES_USER=mcpanel
+# POSTGRES_DB=mcpanel
+```
+
+```sh
+docker compose -f docker-compose.yml -f docker-compose.postgres.yml up --build -d
+```
+
+The override adds a bundled PostgreSQL service and sets the panel database driver and DSN automatically. Data lives in a separate named volume. Start without the override to return to SQLite. URL-encode special characters in `POSTGRES_PASSWORD`.
+
 Set `MC_PANEL_PORT` to change the host port (default `8080`). `docker compose down` stops the panel and keeps data; `docker compose down -v` also removes the data volume.
 
 ## Configuration
