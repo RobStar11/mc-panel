@@ -48,8 +48,8 @@ func TestOpenSQLiteAndMigrate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Migrate() error = %v", err)
 	}
-	if applied != 1 {
-		t.Errorf("first Migrate() applied = %d, want 1", applied)
+	if applied != 2 {
+		t.Errorf("first Migrate() applied = %d, want 2", applied)
 	}
 	applied, err = Migrate(ctx, db, DriverSQLite, logger)
 	if err != nil {
