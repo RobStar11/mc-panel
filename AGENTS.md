@@ -4,7 +4,7 @@ Project requirements are in `docs/requirements.md`, decisions in `docs/decisions
 
 ## Non-negotiable rules
 
-- Mandatory project skill: every agent must load and follow the project `ponytail` skill (`.opencode/skills/ponytail/SKILL.md`) on every task. Default level: `full`.
+- Mandatory project skill: every agent must load and follow the project `ponytail` skill (`.opencode/skills/ponytail/SKILL.md`) on every task. Default level: `ultra`.
 - Never decide autonomously. Ask the user for agreement before proposing or proceeding.
 - Explain why a decision is good or bad before acting; offer alternatives with differences, pros, cons, and a recommendation.
 - Save decisions and findings in Engram and in the repository.
