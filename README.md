@@ -59,6 +59,8 @@ go vet ./...
 cd web && npm test && npm run typecheck && npm run build
 ```
 
+PostgreSQL integration tests run when `MC_PANEL_TEST_POSTGRES_DSN` is set to a `postgres://` URL; otherwise they are skipped. CI starts a temporary `postgres:17-alpine` service and runs them automatically.
+
 ### Run with Docker
 
 ```sh

@@ -6,12 +6,11 @@ Implementation milestones from the initial requirements. Each milestone closes w
 
 - Go backend, health endpoint, SQLite/PostgreSQL migrations, Docker Engine check, embedded Vue 3 UI with i18n, Docker image, and Compose delivery.
 
-## M1 — Authentication, sessions, and base CI
+## M1 — Authentication, sessions, and base CI (done)
 
-- Decide the access model: recommended single local admin with an `HttpOnly`/`SameSite` session cookie, password hashing, and initial bootstrap; alternative: multi-user roles.
-- Add login/logout, protected routes, CSRF, rate limiting, and security headers.
-- Protect SPA routes and add the login screen.
-- Add CI for `go vet`/`go test`, frontend tests/typecheck/build, Docker build, and PostgreSQL tests.
+- Access model: one local administrator with an `HttpOnly`/`SameSite` session cookie, password hashing, first-run setup, and room for later users and roles.
+- Login/logout, protected routes, CSRF, rate limiting, security headers, and the login/setup screen.
+- CI for `go vet`/`go test`, frontend tests/typecheck/build, Docker build, and PostgreSQL tests.
 - Exit: no management route is accessible without a session; health stays public; auth and CSRF tests pass.
 
 ## M2 — Docker integration, inventory, and live dashboard
