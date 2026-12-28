@@ -19,11 +19,13 @@ type DockerPinger interface {
 }
 
 type Deps struct {
-	DB       *sqlx.DB
-	DBDriver database.Driver
-	Docker   DockerPinger
-	Frontend fs.FS
-	Logger   *slog.Logger
+	DB        *sqlx.DB
+	DBDriver  database.Driver
+	Docker    DockerPinger
+	Dashboard Dashboard
+	Frontend  fs.FS
+	Logger    *slog.Logger
+	Shutdown  <-chan struct{}
 }
 
 func NewRouter(deps Deps) http.Handler {
@@ -54,6 +56,8 @@ func NewRouter(deps Deps) http.Handler {
 				r.Use(requireCSRF)
 				r.Get("/auth/session", authSessionHandler())
 				r.Post("/auth/logout", authLogoutHandler(authStore, logger))
+				r.Get("/dashboard", dashboardSnapshotHandler(deps.Dashboard))
+				r.Get("/dashboard/stream", dashboardStreamHandler(deps.Dashboard, deps.Shutdown, logger))
 			})
 
 			r.NotFound(apiNotFound)

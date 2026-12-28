@@ -12,6 +12,7 @@ import (
 	"github.com/RobStar11/mc-panel/internal/database"
 	"github.com/RobStar11/mc-panel/internal/docker"
 	"github.com/RobStar11/mc-panel/internal/httpapi"
+	"github.com/RobStar11/mc-panel/internal/monitor"
 	"github.com/RobStar11/mc-panel/web"
 )
 
@@ -42,20 +43,30 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	)
 
 	var dockerPinger httpapi.DockerPinger
+	var monitorDocker monitor.Docker
 	dockerClient, err := docker.New("mc-panel")
 	if err != nil {
 		logger.Warn("docker client unavailable", "error", err)
 	} else {
 		defer dockerClient.Close()
 		dockerPinger = dockerClient
+		monitorDocker = dockerClient
 	}
 
+	monitorCtx, stopMonitor := context.WithCancel(ctx)
+	defer stopMonitor()
+	monitorInstance := monitor.New(db, cfg.Database.Driver, monitorDocker, logger)
+	monitorInstance.Start(monitorCtx)
+
+	streamShutdown := make(chan struct{})
 	handler := httpapi.NewRouter(httpapi.Deps{
-		DB:       db,
-		DBDriver: cfg.Database.Driver,
-		Docker:   dockerPinger,
-		Frontend: web.Dist(),
-		Logger:   logger,
+		DB:        db,
+		DBDriver:  cfg.Database.Driver,
+		Docker:    dockerPinger,
+		Dashboard: monitorInstance,
+		Frontend:  web.Dist(),
+		Logger:    logger,
+		Shutdown:  streamShutdown,
 	})
 
 	server := &http.Server{
@@ -78,6 +89,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		}
 		return fmt.Errorf("http server: %w", err)
 	case <-ctx.Done():
+		close(streamShutdown)
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), shutdownTimeout)
 		defer cancel()
 		if err := server.Shutdown(shutdownCtx); err != nil {
