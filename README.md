@@ -2,11 +2,11 @@
 
 Open-source web panel to manage Minecraft servers running on Docker with [`itzg/docker-minecraft-server`](https://github.com/itzg/docker-minecraft-server).
 
-Planned features include backups, logs and console, start/stop/restart, player and ban management, file editing, modpack/plugin/vanilla server management, resource limits, server import/export, and a live dashboard. Optional [`itzg/mc-router`](https://github.com/itzg/mc-router) and [`itzg/docker-mc-backup`](https://github.com/itzg/docker-mc-backup) integration is also planned. See [requirements](docs/requirements.md).
+Features include a live resource dashboard; planned features include backups, logs and console, start/stop/restart, player and ban management, file editing, modpack/plugin/vanilla server management, resource limits, and server import/export. Optional [`itzg/mc-router`](https://github.com/itzg/mc-router) and [`itzg/docker-mc-backup`](https://github.com/itzg/docker-mc-backup) integration is also planned. See [requirements](docs/requirements.md).
 
 ## Status
 
-Milestone 0 scaffold plus authentication: Go API with health endpoint, embedded SQLite/PostgreSQL migrations, Docker Engine check, embedded Vue 3 UI with English i18n, first-run admin setup, sessions, CSRF protection, rate limiting, and security headers. Multi-stage Dockerfile and Compose files are included. Server management features are not implemented yet. See [architecture](docs/architecture.md) and [decisions](docs/decisions.md).
+Milestone 0 scaffold, authentication, and M2 Docker inventory plus live dashboard: Go API with health endpoint, embedded SQLite/PostgreSQL migrations, Docker Engine check, managed-server reconciliation, host and per-server resource metrics, capacity accounting, and a live Vue 3 dashboard with English i18n. First-run admin setup, sessions, CSRF protection, rate limiting, and security headers are included. Multi-stage Dockerfile and Compose files are included. Server creation and lifecycle actions are not implemented yet. See [architecture](docs/architecture.md) and [decisions](docs/decisions.md).
 
 ## Requirements
 
@@ -83,7 +83,9 @@ MC_PANEL_DOCKER_SOCKET="$XDG_RUNTIME_DIR/docker.sock" \
   docker compose -f docker-compose.yml -f docker-compose.socket.yml up --build -d
 ```
 
-Panel-managed containers carry the labels `mc-panel.managed=true` and `mc-panel.server-id=<id>`. The Docker adapter lists and inspects only containers with both labels and rejects actions on unowned containers. Labels are defense in depth, not a sandbox.
+Panel-managed containers carry the labels `mc-panel.managed=true` and `mc-panel.server-id=<id>`, are named `mc-panel-<id>`, use the shared bridge network `mc-panel`, and mount the named volume `mc-panel-data-<id>` at `/data`. The Docker adapter lists and inspects only containers with both labels and rejects actions on unowned containers. Labels are defense in depth, not a sandbox.
+
+The panel reconciles labeled containers with the `servers` table on startup, on Docker container events, and every few seconds. Labeled containers without a stored row are registered automatically with the container name; stored servers without a container appear as `missing`. When Docker Engine is unavailable the panel keeps running and the dashboard shows the Docker warning with unavailable metrics.
 
 To use PostgreSQL instead of SQLite, set `POSTGRES_PASSWORD` and optionally `POSTGRES_USER` and `POSTGRES_DB` in `.env` or the shell, then start with the PostgreSQL override:
 
@@ -123,6 +125,8 @@ Docker connection settings use standard Docker environment variables: `DOCKER_HO
 - `POST /api/v1/auth/setup` creates the initial administrator when no users exist.
 - `POST /api/v1/auth/login` and `POST /api/v1/auth/logout` start and end a session.
 - `GET /api/v1/auth/session` returns the current user and CSRF token (requires a session).
+- `GET /api/v1/dashboard` returns the current dashboard snapshot with Docker status, host metrics, capacity, and servers (requires a session).
+- `GET /api/v1/dashboard/stream` streams server-sent events with `snapshot` messages and `stats` deltas for running servers (requires a session).
 
 ## How it works
 
