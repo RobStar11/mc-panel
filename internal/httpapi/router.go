@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/RobStar11/mc-panel/internal/auth"
 	"github.com/RobStar11/mc-panel/internal/database"
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -31,8 +32,12 @@ func NewRouter(deps Deps) http.Handler {
 		logger = slog.Default()
 	}
 
+	authStore := auth.NewStore(deps.DB, deps.DBDriver)
+	limiter := newAttemptLimiter(authAttemptsLimit, authAttemptsWindow)
+
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID)
+	router.Use(securityHeaders)
 	router.Use(requestLogger(logger))
 	router.Use(recoverer(logger))
 	router.Use(middleware.CleanPath)
@@ -40,6 +45,17 @@ func NewRouter(deps Deps) http.Handler {
 	router.Route("/api", func(r chi.Router) {
 		r.Route("/v1", func(r chi.Router) {
 			r.Get("/health", healthHandler(deps.DB, deps.DBDriver, deps.Docker, logger))
+			r.Get("/auth/status", authStatusHandler(authStore, logger))
+			r.Post("/auth/setup", authSetupHandler(authStore, limiter, logger))
+			r.Post("/auth/login", authLoginHandler(authStore, limiter, logger))
+
+			r.Group(func(r chi.Router) {
+				r.Use(requireAuth(authStore, logger))
+				r.Use(requireCSRF)
+				r.Get("/auth/session", authSessionHandler())
+				r.Post("/auth/logout", authLogoutHandler(authStore, logger))
+			})
+
 			r.NotFound(apiNotFound)
 		})
 		r.NotFound(apiNotFound)

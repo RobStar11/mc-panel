@@ -11,10 +11,11 @@ docker-compose.postgres.yml  optional PostgreSQL service override
 docker-compose.socket.yml  opt-in dedicated Docker Engine socket override
 cmd/mc-panel/        Go entry point
 internal/app/        startup, dependency wiring, graceful shutdown
+internal/auth/       users, password hashing, and sessions
 internal/config/     flags and environment configuration
 internal/database/   connections and embedded migrations
 internal/docker/     Docker Engine client
-internal/httpapi/    HTTP routes, health endpoint, embedded frontend serving
+internal/httpapi/    HTTP routes, auth middleware, health endpoint, embedded frontend serving
 migrations/          SQL migrations per engine (sqlite, postgres)
 web/                 Vue 3 + TypeScript + Vite frontend
   src/api/           fetch client and API types
@@ -38,6 +39,7 @@ The Docker image is built in stages: Node builds the frontend, Go builds the bin
 - Logging uses `log/slog` with structured text output.
 - Startup opens and migrates the database, creates the Docker client, and starts the HTTP server. Shutdown handles `SIGINT`/`SIGTERM` with a bounded drain.
 - The current health endpoint checks database connectivity and Docker Engine reachability. Missing Docker makes the panel report a degraded state rather than preventing startup.
+- Authentication starts with a single local administrator created by the first-run setup endpoint when the database has no users. `users.role` and server-side sessions provide the base for additional users and roles later. Passwords use PBKDF2-HMAC-SHA256 with per-user salts; session tokens are random and stored hashed in `sessions`. The `HttpOnly`/`SameSite=Strict` session cookie lasts 24 hours (`Secure` on direct TLS). Authenticated mutating routes require the `X-CSRF-Token` header, and login/setup attempts are rate-limited per IP. Protected API routes live in the authenticated router group; `GET /api/v1/health` and `GET /api/v1/auth/status` stay public. Responses include `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`, and a Content Security Policy.
 
 ## Persistence
 
@@ -45,7 +47,7 @@ SQLite is embedded by default; PostgreSQL is optional and selectable through con
 
 - SQLite uses `modernc.org/sqlite` (pure Go, CGO-free, x86 and ARM) with WAL mode, a busy timeout, and foreign keys enabled per connection through the DSN.
 - PostgreSQL uses `pgx/v5` through `database/sql`.
-- Queries use `sqlx` with explicit SQL. Schema migrations use `goose` with embedded files in per-engine folders under `migrations/`. The baseline migration is empty; feature schemas arrive with their features.
+- Queries use `sqlx` with explicit SQL. Schema migrations use `goose` with embedded files in per-engine folders under `migrations/`. The auth migration creates `users` and `sessions` in both engines.
 
 ## Minecraft runtime
 
@@ -55,7 +57,7 @@ The panel assumes a dedicated Docker Engine per panel (a separate VM or a dedica
 
 ## Frontend
 
-Vue 3 + TypeScript + Vite built with npm. Vuetify (MIT) provides components and theme support, with configuration centralized in `web/src/plugins/vuetify.ts`; Pinia holds client state, Vue Router handles client-side routes, and a small `fetch` wrapper handles API requests. The build outputs to `web/dist`, which the Go binary embeds. The Go server serves static files and falls back to `index.html` for client-side routes without intercepting `/api`. During development, Vite proxies `/api` to the local Go server.
+Vue 3 + TypeScript + Vite built with npm. Vuetify (MIT) provides components and theme support, with configuration centralized in `web/src/plugins/vuetify.ts`; Pinia holds client state, Vue Router handles client-side routes, and a small `fetch` wrapper handles API requests. The build outputs to `web/dist`, which the Go binary embeds. The Go server serves static files and falls back to `index.html` for client-side routes without intercepting `/api`. During development, Vite proxies `/api` to the local Go server. The auth store loads the session, switches the login view to first-run setup when needed, and supplies the CSRF header; the router guard sends unauthenticated management routes to `/login`.
 
 ## Internationalization
 
