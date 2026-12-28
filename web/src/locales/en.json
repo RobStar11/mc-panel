@@ -50,5 +50,51 @@
     "unknownEngine": "Unknown",
     "databaseDescription": "Panel metadata and operational records.",
     "dockerDescription": "Required to run and manage Minecraft servers."
+  },
+  "dashboard": {
+    "title": "Dashboard",
+    "refresh": "Refresh",
+    "loading": "Loading dashboard…",
+    "error": "Could not load the dashboard.",
+    "live": "Live",
+    "reconnecting": "Reconnecting…",
+    "notAvailable": "N/D",
+    "dockerUnavailable": "Docker Engine is unavailable. Server state and resource metrics are unavailable.",
+    "hostTitle": "Host resources",
+    "capacityTitle": "Capacity for new servers",
+    "serversTitle": "Servers",
+    "noServers": "No managed servers yet.",
+    "cpuUsage": "CPU usage",
+    "cpuCores": "CPU cores",
+    "cpu": "CPU (cores)",
+    "memory": "Memory",
+    "disk": "Disk",
+    "capacityCpuAvailable": "CPU available (cores)",
+    "capacityCpuReserved": "CPU reserved (cores)",
+    "capacityMemoryAvailable": "Memory available",
+    "capacityMemoryReserved": "Memory reserved",
+    "capacityMargin": "Growth margin",
+    "capacityMarginValue": "{percent} of host total",
+    "usageOfLimit": "{usage} / {limit}",
+    "usageOfLimitPercent": "{usage} / {limit} ({percent} of limit)",
+    "usageNoLimit": "{usage} (No limit)",
+    "byteUnits": {
+      "byte": "B",
+      "kibibyte": "KiB",
+      "mebibyte": "MiB",
+      "gibibyte": "GiB",
+      "tebibyte": "TiB"
+    },
+    "serverStates": {
+      "running": "Running",
+      "exited": "Stopped",
+      "created": "Created",
+      "paused": "Paused",
+      "restarting": "Restarting",
+      "removing": "Removing",
+      "dead": "Dead",
+      "missing": "Missing",
+      "unknown": "Unknown"
+    }
   }
 }

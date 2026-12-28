@@ -57,6 +57,48 @@ body {
   font-size: 1.5rem;
 }
 
+.page-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.dashboard-alert {
+  margin-top: 1rem;
+}
+
+.dashboard-section {
+  margin-top: 1.5rem;
+}
+
+.section-title {
+  margin: 0 0 0.75rem;
+  font-size: 1.125rem;
+}
+
+.metric-list {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.metric-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.metric-row dt {
+  opacity: var(--v-medium-emphasis-opacity);
+}
+
+.metric-row dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 .muted {
   margin: 0.25rem 0 0;
   color: rgb(var(--v-theme-on-surface));
