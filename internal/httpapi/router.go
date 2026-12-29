@@ -23,6 +23,7 @@ type Deps struct {
 	DBDriver  database.Driver
 	Docker    DockerPinger
 	Dashboard Dashboard
+	Servers   ServerService
 	Frontend  fs.FS
 	Logger    *slog.Logger
 	Shutdown  <-chan struct{}
@@ -36,6 +37,7 @@ func NewRouter(deps Deps) http.Handler {
 
 	authStore := auth.NewStore(deps.DB, deps.DBDriver)
 	limiter := newAttemptLimiter(authAttemptsLimit, authAttemptsWindow)
+	serversAPI := serverAPI{service: deps.Servers, logger: logger}
 
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID)
@@ -58,6 +60,15 @@ func NewRouter(deps Deps) http.Handler {
 				r.Post("/auth/logout", authLogoutHandler(authStore, logger))
 				r.Get("/dashboard", dashboardSnapshotHandler(deps.Dashboard))
 				r.Get("/dashboard/stream", dashboardStreamHandler(deps.Dashboard, deps.Shutdown, logger))
+				r.Get("/servers", serversAPI.list)
+				r.Post("/servers", serversAPI.create)
+				r.Get("/servers/{id}", serversAPI.get)
+				r.Put("/servers/{id}", serversAPI.update)
+				r.Delete("/servers/{id}", serversAPI.delete)
+				r.Post("/servers/{id}/start", serversAPI.start)
+				r.Post("/servers/{id}/stop", serversAPI.stop)
+				r.Post("/servers/{id}/restart", serversAPI.restart)
+				r.Get("/operations/{id}", serversAPI.operation)
 			})
 
 			r.NotFound(apiNotFound)

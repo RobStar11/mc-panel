@@ -2,11 +2,11 @@
 
 Open-source web panel to manage Minecraft servers running on Docker with [`itzg/docker-minecraft-server`](https://github.com/itzg/docker-minecraft-server).
 
-Features include a live resource dashboard; planned features include backups, logs and console, start/stop/restart, player and ban management, file editing, modpack/plugin/vanilla server management, resource limits, and server import/export. Optional [`itzg/mc-router`](https://github.com/itzg/mc-router) and [`itzg/docker-mc-backup`](https://github.com/itzg/docker-mc-backup) integration is also planned. See [requirements](docs/requirements.md).
+Features include a live resource dashboard and server management (create, edit, delete, start, stop, restart with CPU/RAM limits and soft storage alerts); planned features include backups, logs and console, player and ban management, file editing, modpack/plugin management, and server import/export. Optional [`itzg/mc-router`](https://github.com/itzg/mc-router) and [`itzg/docker-mc-backup`](https://github.com/itzg/docker-mc-backup) integration is also planned. See [requirements](docs/requirements.md).
 
 ## Status
 
-Milestone 0 scaffold, authentication, and M2 Docker inventory plus live dashboard: Go API with health endpoint, embedded SQLite/PostgreSQL migrations, Docker Engine check, managed-server reconciliation, host and per-server resource metrics, capacity accounting, and a live Vue 3 dashboard with English i18n. First-run admin setup, sessions, CSRF protection, rate limiting, and security headers are included. Multi-stage Dockerfile and Compose files are included. Server creation and lifecycle actions are not implemented yet. See [architecture](docs/architecture.md) and [decisions](docs/decisions.md).
+Milestone 0 scaffold, authentication, M2 Docker inventory plus live dashboard, and M3 server management: Go API with health endpoint, embedded SQLite/PostgreSQL migrations, Docker Engine check, managed-server reconciliation, host and per-server resource metrics, capacity accounting, server CRUD with stored definitions, container lifecycle operations, CPU/RAM limits, storage usage monitoring with alerts, and a live Vue 3 dashboard with English i18n. First-run admin setup, sessions, CSRF protection, rate limiting, and security headers are included. Multi-stage Dockerfile and Compose files are included. See [architecture](docs/architecture.md) and [decisions](docs/decisions.md).
 
 ## Requirements
 
@@ -61,6 +61,12 @@ cd web && npm test && npm run typecheck && npm run build
 
 PostgreSQL integration tests run when `MC_PANEL_TEST_POSTGRES_DSN` is set to a `postgres://` URL; otherwise they are skipped. CI starts a temporary `postgres:17-alpine` service and runs them automatically.
 
+### Server management
+
+After signing in, create a server from the dashboard. New servers always store a complete definition: name, type (`VANILLA`, `PAPER`, `FABRIC`, `FORGE`, `NEOFORGE`, or `QUILT`), version (`LATEST` or a concrete version), EULA acceptance, a host port mapped to `25565/tcp`, optional CPU/RAM/storage limits, and environment variables. The API accepts multiple port mappings while the current UI exposes one host port. Containers run the unmodified `itzg/minecraft-server:latest` image, are named `mc-panel-<id>`, mount `mc-panel-data-<id>` at `/data`, and join the `mc-panel` bridge network. Panel-managed containers created before M3 without stored definitions remain visible and startable while their container exists, but are never recreated automatically.
+
+CPU and memory limits are enforced against host capacity with a 10% growth margin; edit container configuration only while the server is stopped. Storage limits are soft: volume usage is monitored about every minute and the dashboard and server log warn when usage exceeds the limit, without a hard Docker quota. Deleting a server requires typing its exact name and optionally removes its data volume (checked by default).
+
 ### Run with Docker
 
 ```sh
@@ -85,7 +91,7 @@ MC_PANEL_DOCKER_SOCKET="$XDG_RUNTIME_DIR/docker.sock" \
 
 Panel-managed containers carry the labels `mc-panel.managed=true` and `mc-panel.server-id=<id>`, are named `mc-panel-<id>`, use the shared bridge network `mc-panel`, and mount the named volume `mc-panel-data-<id>` at `/data`. The Docker adapter lists and inspects only containers with both labels and rejects actions on unowned containers. Labels are defense in depth, not a sandbox.
 
-The panel reconciles labeled containers with the `servers` table on startup, on Docker container events, and every few seconds. Labeled containers without a stored row are registered automatically with the container name; stored servers without a container appear as `missing`. When Docker Engine is unavailable the panel keeps running and the dashboard shows the Docker warning with unavailable metrics.
+The panel reconciles labeled containers with the `servers` table on startup, on Docker container events, and every few seconds. Labeled containers without a stored row are registered automatically with the container name only as a compatibility path for pre-M3 containers; new servers are always created from stored definitions, and stored servers without a container appear as `missing`. When Docker Engine is unavailable the panel keeps running and the dashboard shows the Docker warning with unavailable metrics.
 
 To use PostgreSQL instead of SQLite, set `POSTGRES_PASSWORD` and optionally `POSTGRES_USER` and `POSTGRES_DB` in `.env` or the shell, then start with the PostgreSQL override:
 
@@ -127,6 +133,10 @@ Docker connection settings use standard Docker environment variables: `DOCKER_HO
 - `GET /api/v1/auth/session` returns the current user and CSRF token (requires a session).
 - `GET /api/v1/dashboard` returns the current dashboard snapshot with Docker status, host metrics, capacity, and servers (requires a session).
 - `GET /api/v1/dashboard/stream` streams server-sent events with `snapshot` messages and `stats` deltas for running servers (requires a session).
+- `GET /api/v1/servers` and `GET /api/v1/servers/{id}` return stored server definitions (requires a session).
+- `POST /api/v1/servers` creates a server; `PUT /api/v1/servers/{id}` updates it; `DELETE /api/v1/servers/{id}?deleteVolume=true|false&confirm=<name>` deletes it after exact-name confirmation (requires a session and CSRF token).
+- `POST /api/v1/servers/{id}/start`, `/stop`, and `/restart` start lifecycle operations (requires a session and CSRF token).
+- `GET /api/v1/operations/{id}` returns the progress of an asynchronous operation created by the routes above (requires a session).
 
 ## How it works
 

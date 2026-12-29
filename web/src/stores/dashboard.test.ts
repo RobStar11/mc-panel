@@ -76,8 +76,11 @@ function makeSnapshot(): DashboardSnapshot {
         state: 'running',
         cpuLimitCores: 2,
         memoryLimitBytes: 2 * gib,
+        storageLimitBytes: null,
         cpuUsageCores: 0.5,
         memoryUsageBytes: gib,
+        storageUsageBytes: null,
+        storageExceeded: false,
       },
       {
         id: 2,
@@ -86,8 +89,11 @@ function makeSnapshot(): DashboardSnapshot {
         state: 'running',
         cpuLimitCores: 4,
         memoryLimitBytes: 4 * gib,
+        storageLimitBytes: null,
         cpuUsageCores: 0.5,
         memoryUsageBytes: gib,
+        storageUsageBytes: null,
+        storageExceeded: false,
       },
     ],
   }

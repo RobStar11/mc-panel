@@ -13,6 +13,7 @@ import (
 	"github.com/RobStar11/mc-panel/internal/docker"
 	"github.com/RobStar11/mc-panel/internal/httpapi"
 	"github.com/RobStar11/mc-panel/internal/monitor"
+	"github.com/RobStar11/mc-panel/internal/servers"
 	"github.com/RobStar11/mc-panel/web"
 )
 
@@ -44,6 +45,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 
 	var dockerPinger httpapi.DockerPinger
 	var monitorDocker monitor.Docker
+	var serverDocker servers.Docker
 	dockerClient, err := docker.New("mc-panel")
 	if err != nil {
 		logger.Warn("docker client unavailable", "error", err)
@@ -51,6 +53,7 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		defer dockerClient.Close()
 		dockerPinger = dockerClient
 		monitorDocker = dockerClient
+		serverDocker = dockerClient
 	}
 
 	monitorCtx, stopMonitor := context.WithCancel(ctx)
@@ -58,12 +61,16 @@ func Run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	monitorInstance := monitor.New(db, cfg.Database.Driver, monitorDocker, logger)
 	monitorInstance.Start(monitorCtx)
 
+	serverStore := servers.NewStore(db, cfg.Database.Driver)
+	serverService := servers.NewService(ctx, serverStore, serverDocker, monitorInstance, logger)
+
 	streamShutdown := make(chan struct{})
 	handler := httpapi.NewRouter(httpapi.Deps{
 		DB:        db,
 		DBDriver:  cfg.Database.Driver,
 		Docker:    dockerPinger,
 		Dashboard: monitorInstance,
+		Servers:   serverService,
 		Frontend:  web.Dist(),
 		Logger:    logger,
 		Shutdown:  streamShutdown,

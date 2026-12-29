@@ -14,7 +14,7 @@ interface ApiGetOptions {
   allowStatus?: number[]
 }
 
-interface ApiPostOptions {
+interface ApiMutationOptions {
   csrfToken?: string | null
 }
 
@@ -38,26 +38,48 @@ export async function apiGet<T>(path: string, options: ApiGetOptions = {}): Prom
   }
 }
 
-export async function apiPost<T>(
+export function apiPost<T>(
   path: string,
   body: unknown,
-  options: ApiPostOptions = {},
+  options: ApiMutationOptions = {},
 ): Promise<T> {
-  const headers: Record<string, string> = {
-    Accept: 'application/json',
-    'Content-Type': 'application/json',
+  return apiMutate<T>('POST', path, body, options)
+}
+
+export function apiPut<T>(
+  path: string,
+  body: unknown,
+  options: ApiMutationOptions = {},
+): Promise<T> {
+  return apiMutate<T>('PUT', path, body, options)
+}
+
+export function apiDelete<T>(path: string, options: ApiMutationOptions = {}): Promise<T> {
+  return apiMutate<T>('DELETE', path, undefined, options)
+}
+
+async function apiMutate<T>(
+  method: string,
+  path: string,
+  body: unknown,
+  options: ApiMutationOptions,
+): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' }
+  if (body !== undefined) {
+    headers['Content-Type'] = 'application/json'
   }
   if (options.csrfToken) {
     headers['X-CSRF-Token'] = options.csrfToken
   }
 
+  const init: RequestInit = { method, headers }
+  if (body !== undefined) {
+    init.body = JSON.stringify(body)
+  }
+
   let response: Response
   try {
-    response = await fetch(path, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify(body),
-    })
+    response = await fetch(path, init)
   } catch {
     throw new ApiError(0, 'network_error')
   }

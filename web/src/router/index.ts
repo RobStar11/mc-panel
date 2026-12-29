@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import LoginView from '../views/LoginView.vue'
 import OverviewView from '../views/OverviewView.vue'
+import ServerFormView from '../views/ServerFormView.vue'
 import { useAuthStore } from '../stores/auth'
 
 const router = createRouter({
@@ -15,6 +16,18 @@ const router = createRouter({
       path: '/',
       name: 'overview',
       component: OverviewView,
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/servers/new',
+      name: 'server-create',
+      component: ServerFormView,
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/servers/:id/edit',
+      name: 'server-edit',
+      component: ServerFormView,
       meta: { requiresAuth: true },
     },
   ],

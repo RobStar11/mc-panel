@@ -22,12 +22,12 @@ Implementation milestones from the initial requirements. Each milestone closes w
 - Live dashboard: per-server state and CPU/RAM, host CPU/RAM/disk when available, capacity from reservations with a 10% margin, and SSE snapshots plus per-server stats deltas.
 - Exit: managed containers are detected and updated without a refresh; Docker unavailability degrades cleanly.
 
-## M3 — Servers: create, edit, delete, lifecycle, and limits
+## M3 — Servers: create, edit, delete, lifecycle, and limits (done)
 
-- Add server CRUD with basic types/versions, ports, environment variables, and volumes.
-- Create containers from the unmodified `itzg/docker-minecraft-server` image.
-- Add start/stop/restart, delete confirmations, and progress for long operations.
-- Apply CPU/RAM limits; decide storage limits: real volume quota or monitoring/alerting where Docker supports it.
+- Add server CRUD with basic types/versions, ports, environment variables, and volumes; new servers always store complete definitions while legacy M2 rows remain readable.
+- Create containers from the unmodified `itzg/docker-minecraft-server` image with stored configuration and automatic recreation when missing or changed.
+- Add start/stop/restart, exact-name delete confirmation with optional data volume removal, and polled operation progress for long actions.
+- Enforce CPU/RAM limits with serialized capacity checks; storage limits use soft monitoring and alerting from Docker volume usage, with no hard quota.
 - Exit: created servers survive panel restarts, actions appear in the dashboard, and limits are enforced.
 
 ## M4 — Logs and console
