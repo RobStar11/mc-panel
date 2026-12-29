@@ -2,6 +2,7 @@ package monitor
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -17,6 +18,7 @@ import (
 const (
 	defaultReconcileInterval = 5 * time.Second
 	defaultStatsInterval     = 2 * time.Second
+	defaultStorageInterval   = 60 * time.Second
 	defaultCallTimeout       = 5 * time.Second
 	eventReconnectDelay      = time.Second
 	capacityMarginPercent    = 10
@@ -27,6 +29,7 @@ type Docker interface {
 	HostInfo(ctx context.Context) (docker.HostInfo, error)
 	ListManagedContainers(ctx context.Context) ([]docker.ManagedContainer, error)
 	ContainerStats(ctx context.Context, containerID string) (docker.ContainerStats, error)
+	VolumeUsage(ctx context.Context) (map[string]int64, error)
 	Events(ctx context.Context) <-chan struct{}
 }
 
@@ -40,6 +43,7 @@ type Monitor struct {
 
 	reconcileInterval time.Duration
 	statsInterval     time.Duration
+	storageInterval   time.Duration
 	callTimeout       time.Duration
 	host              hostCollector
 
@@ -48,6 +52,8 @@ type Monitor struct {
 	subscribers    map[chan Event]struct{}
 	dockerKnown    bool
 	dockerLastSeen bool
+	storageAlerted map[int64]bool
+	trigger        chan struct{}
 }
 
 func New(db *sqlx.DB, driver database.Driver, dockerClient Docker, logger *slog.Logger) *Monitor {
@@ -65,10 +71,24 @@ func New(db *sqlx.DB, driver database.Driver, dockerClient Docker, logger *slog.
 		logger:            logger,
 		reconcileInterval: defaultReconcileInterval,
 		statsInterval:     defaultStatsInterval,
+		storageInterval:   defaultStorageInterval,
 		callTimeout:       defaultCallTimeout,
 		host:              collector,
 		snapshot:          emptySnapshot(),
 		subscribers:       make(map[chan Event]struct{}),
+		storageAlerted:    make(map[int64]bool),
+		trigger:           make(chan struct{}, 1),
+	}
+}
+
+// RequestRefresh asks the monitor to reconcile outside its periodic timer.
+func (m *Monitor) RequestRefresh() {
+	if m == nil {
+		return
+	}
+	select {
+	case m.trigger <- struct{}{}:
+	default:
 	}
 }
 
@@ -78,6 +98,7 @@ func (m *Monitor) Start(ctx context.Context) {
 	signals := m.watchEvents(ctx)
 	go m.refreshLoop(ctx, signals)
 	go m.statsLoop(ctx)
+	go m.storageLoop(ctx)
 }
 
 // Snapshot returns the current full dashboard state.
@@ -113,6 +134,8 @@ func (m *Monitor) refreshLoop(ctx context.Context, signals <-chan struct{}) {
 			m.refresh(ctx)
 		case <-signals:
 			m.refresh(ctx)
+		case <-m.trigger:
+			m.refresh(ctx)
 		}
 	}
 }
@@ -128,6 +151,77 @@ func (m *Monitor) statsLoop(ctx context.Context) {
 			m.collectStats(ctx)
 		}
 	}
+}
+
+func (m *Monitor) storageLoop(ctx context.Context) {
+	m.collectStorage(ctx)
+	ticker := time.NewTicker(m.storageInterval)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			m.collectStorage(ctx)
+		}
+	}
+}
+
+func (m *Monitor) collectStorage(ctx context.Context) {
+	if ctx.Err() != nil || m.docker == nil {
+		return
+	}
+	callCtx, cancel := context.WithTimeout(ctx, m.callTimeout)
+	usageByName, err := m.docker.VolumeUsage(callCtx)
+	cancel()
+	if err != nil {
+		if ctx.Err() == nil {
+			m.logger.Debug("docker volume usage failed", "error", err)
+		}
+		return
+	}
+
+	m.mu.Lock()
+	servers := make([]Server, len(m.snapshot.Servers))
+	copy(servers, m.snapshot.Servers)
+	active := make(map[int64]bool, len(servers))
+	newlyExceeded := make([]Server, 0)
+	for i := range servers {
+		server := &servers[i]
+		active[server.ID] = true
+		if size, ok := usageByName[docker.ServerVolumeName(server.ID)]; ok {
+			value := size
+			server.StorageUsageBytes = &value
+		} else {
+			server.StorageUsageBytes = nil
+		}
+		server.StorageExceeded = server.StorageLimitBytes != nil &&
+			server.StorageUsageBytes != nil && *server.StorageUsageBytes > *server.StorageLimitBytes
+		if server.StorageExceeded && !m.storageAlerted[server.ID] {
+			m.storageAlerted[server.ID] = true
+			newlyExceeded = append(newlyExceeded, *server)
+		} else if !server.StorageExceeded && m.storageAlerted[server.ID] {
+			delete(m.storageAlerted, server.ID)
+		}
+	}
+	for id := range m.storageAlerted {
+		if !active[id] {
+			delete(m.storageAlerted, id)
+		}
+	}
+	m.snapshot.Servers = servers
+	stored := cloneSnapshot(m.snapshot)
+	m.mu.Unlock()
+
+	for _, server := range newlyExceeded {
+		m.logger.Warn("server storage limit exceeded",
+			"server_id", server.ID,
+			"name", server.Name,
+			"storage_usage_bytes", *server.StorageUsageBytes,
+			"storage_limit_bytes", *server.StorageLimitBytes,
+		)
+	}
+	m.broadcast(Event{Type: EventSnapshot, Data: stored})
 }
 
 func (m *Monitor) watchEvents(ctx context.Context) <-chan struct{} {
@@ -213,6 +307,10 @@ func (m *Monitor) refreshAvailable(ctx context.Context, info docker.HostInfo, co
 	servers := make([]Server, 0, len(rows))
 	for _, row := range rows {
 		server := Server{ID: row.ID, Name: row.Name, State: "missing"}
+		if row.StorageLimitBytes.Valid {
+			limit := row.StorageLimitBytes.Int64
+			server.StorageLimitBytes = &limit
+		}
 		if container, ok := byServerID[row.ID]; ok {
 			containerID := container.ID
 			server.ContainerID = &containerID
@@ -242,7 +340,7 @@ func (m *Monitor) refreshAvailable(ctx context.Context, info docker.HostInfo, co
 	m.mu.Lock()
 	wasKnown := m.dockerKnown
 	wasAvailable := m.dockerLastSeen
-	mergeStats(snapshot.Servers, m.snapshot.Servers)
+	mergeServerMetrics(snapshot.Servers, m.snapshot.Servers)
 	m.snapshot = snapshot
 	m.dockerKnown = true
 	m.dockerLastSeen = true
@@ -265,7 +363,12 @@ func (m *Monitor) refreshUnavailable(ctx context.Context) {
 	}
 	servers := make([]Server, 0, len(rows))
 	for _, row := range rows {
-		servers = append(servers, Server{ID: row.ID, Name: row.Name, State: "unknown"})
+		server := Server{ID: row.ID, Name: row.Name, State: "unknown"}
+		if row.StorageLimitBytes.Valid {
+			limit := row.StorageLimitBytes.Int64
+			server.StorageLimitBytes = &limit
+		}
+		servers = append(servers, server)
 	}
 	snapshot := Snapshot{
 		Docker:   DockerState{Available: false},
@@ -280,6 +383,7 @@ func (m *Monitor) refreshUnavailable(ctx context.Context) {
 	m.snapshot = snapshot
 	m.dockerKnown = true
 	m.dockerLastSeen = false
+	m.storageAlerted = make(map[int64]bool)
 	stored := cloneSnapshot(m.snapshot)
 	m.mu.Unlock()
 
@@ -382,13 +486,14 @@ func (m *Monitor) broadcast(event Event) {
 }
 
 type serverRow struct {
-	ID   int64  `db:"id"`
-	Name string `db:"name"`
+	ID                int64         `db:"id"`
+	Name              string        `db:"name"`
+	StorageLimitBytes sql.NullInt64 `db:"storage_limit_bytes"`
 }
 
 func (m *Monitor) listServers(ctx context.Context) ([]serverRow, error) {
 	var rows []serverRow
-	if err := m.db.SelectContext(ctx, &rows, "SELECT id, name FROM servers ORDER BY id"); err != nil {
+	if err := m.db.SelectContext(ctx, &rows, "SELECT id, name, storage_limit_bytes FROM servers ORDER BY id"); err != nil {
 		return nil, fmt.Errorf("query servers: %w", err)
 	}
 	return rows, nil
@@ -471,25 +576,31 @@ func computeCapacity(info docker.HostInfo, servers []Server) Capacity {
 	return capacity
 }
 
-func mergeStats(destination, previous []Server) {
+func mergeServerMetrics(destination, previous []Server) {
 	for i := range destination {
 		server := &destination[i]
-		if server.State != "running" || server.ContainerID == nil {
-			continue
-		}
 		for _, old := range previous {
-			if old.ID != server.ID || old.State != "running" || old.ContainerID == nil ||
-				*old.ContainerID != *server.ContainerID {
+			if old.ID != server.ID {
 				continue
 			}
-			if old.CPUUsageCores != nil {
-				value := *old.CPUUsageCores
-				server.CPUUsageCores = &value
+			if server.State == "running" && server.ContainerID != nil &&
+				old.State == "running" && old.ContainerID != nil &&
+				*old.ContainerID == *server.ContainerID {
+				if old.CPUUsageCores != nil {
+					value := *old.CPUUsageCores
+					server.CPUUsageCores = &value
+				}
+				if old.MemoryUsageBytes != nil {
+					value := *old.MemoryUsageBytes
+					server.MemoryUsageBytes = &value
+				}
 			}
-			if old.MemoryUsageBytes != nil {
-				value := *old.MemoryUsageBytes
-				server.MemoryUsageBytes = &value
+			if old.StorageUsageBytes != nil {
+				value := *old.StorageUsageBytes
+				server.StorageUsageBytes = &value
 			}
+			server.StorageExceeded = server.StorageLimitBytes != nil &&
+				server.StorageUsageBytes != nil && *server.StorageUsageBytes > *server.StorageLimitBytes
 			break
 		}
 	}
