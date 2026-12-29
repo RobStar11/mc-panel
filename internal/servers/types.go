@@ -24,6 +24,9 @@ var (
 	ErrOperationInProgress  = errors.New("operation in progress")
 	ErrOperationNotFound    = errors.New("operation not found")
 	ErrNameConfirmation     = errors.New("server name confirmation mismatch")
+	ErrInvalidLogOptions    = errors.New("invalid log options")
+	ErrInvalidCommand       = errors.New("invalid command")
+	ErrConsoleUnavailable   = errors.New("console unavailable")
 )
 
 // Port is one distinct host-to-container port mapping.

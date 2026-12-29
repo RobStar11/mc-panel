@@ -43,7 +43,26 @@ type fakeDocker struct {
 	imageStarted chan struct{}
 	imageGate    <-chan struct{}
 	startOnce    sync.Once
+
+	logOpenErr    error
+	logLines      []docker.LogLine
+	logWaitErr    error
+	lastLogOpts   docker.LogOptions
+	lastLogID     int64
+	sendErr       error
+	sentCommands  []string
+	lastSendID    int64
+	logStreamOpen bool
 }
+
+type fakeLogStream struct {
+	lines   chan docker.LogLine
+	waitErr error
+}
+
+func (f *fakeLogStream) Lines() <-chan docker.LogLine { return f.lines }
+func (f *fakeLogStream) Wait() error                  { return f.waitErr }
+func (f *fakeLogStream) Close() error                 { return nil }
 
 func newFakeDocker() *fakeDocker {
 	return &fakeDocker{
@@ -236,6 +255,36 @@ func (f *fakeDocker) ListManagedContainers(ctx context.Context) ([]docker.Manage
 	}
 	sort.Slice(result, func(i, j int) bool { return result[i].ServerID < result[j].ServerID })
 	return result, nil
+}
+
+func (f *fakeDocker) OpenServerLogs(ctx context.Context, serverID int64, opts docker.LogOptions) (docker.LogStream, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.record(fmt.Sprintf("open_logs:%d", serverID))
+	f.lastLogID = serverID
+	f.lastLogOpts = opts
+	if f.logOpenErr != nil {
+		return nil, f.logOpenErr
+	}
+	f.logStreamOpen = true
+	lines := make(chan docker.LogLine, len(f.logLines))
+	for _, line := range f.logLines {
+		lines <- line
+	}
+	close(lines)
+	return &fakeLogStream{lines: lines, waitErr: f.logWaitErr}, nil
+}
+
+func (f *fakeDocker) SendServerCommand(ctx context.Context, serverID int64, command string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.record(fmt.Sprintf("send_command:%d", serverID))
+	f.lastSendID = serverID
+	if f.sendErr != nil {
+		return f.sendErr
+	}
+	f.sentCommands = append(f.sentCommands, command)
+	return nil
 }
 
 func (f *fakeDocker) snapshotCalls() []string {

@@ -67,6 +67,9 @@ func TestValidateInputRejectsInvalidValues(t *testing.T) {
 		{name: "negative memory", edit: func(in *Input) { in.MemoryLimitBytes = &negative }, want: ErrInvalidLimits},
 		{name: "negative storage", edit: func(in *Input) { in.StorageLimitBytes = &negative }, want: ErrInvalidLimits},
 		{name: "reserved env", edit: func(in *Input) { in.Env = map[string]string{"type": "VANILLA"} }, want: ErrReservedEnv},
+		{name: "reserved console env", edit: func(in *Input) {
+			in.Env = map[string]string{"create_console_in_pipe": "false"}
+		}, want: ErrReservedEnv},
 		{name: "bad env key", edit: func(in *Input) { in.Env = map[string]string{"1BAD": "x"} }, want: ErrInvalidEnv},
 		{name: "nul env value", edit: func(in *Input) { in.Env = map[string]string{"OK": "a\x00b"} }, want: ErrInvalidEnv},
 	}
