@@ -37,7 +37,7 @@ func NewRouter(deps Deps) http.Handler {
 
 	authStore := auth.NewStore(deps.DB, deps.DBDriver)
 	limiter := newAttemptLimiter(authAttemptsLimit, authAttemptsWindow)
-	serversAPI := serverAPI{service: deps.Servers, logger: logger}
+	serversAPI := serverAPI{service: deps.Servers, logger: logger, shutdown: deps.Shutdown}
 
 	router := chi.NewRouter()
 	router.Use(middleware.RequestID)
@@ -68,6 +68,8 @@ func NewRouter(deps Deps) http.Handler {
 				r.Post("/servers/{id}/start", serversAPI.start)
 				r.Post("/servers/{id}/stop", serversAPI.stop)
 				r.Post("/servers/{id}/restart", serversAPI.restart)
+				r.Get("/servers/{id}/logs/stream", serversAPI.logs)
+				r.Post("/servers/{id}/console", serversAPI.console)
 				r.Get("/operations/{id}", serversAPI.operation)
 			})
 

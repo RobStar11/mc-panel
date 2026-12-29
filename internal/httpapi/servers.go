@@ -24,6 +24,14 @@ type ServerService interface {
 	Stop(ctx context.Context, id int64) (servers.Operation, error)
 	Restart(ctx context.Context, id int64) (servers.Operation, error)
 	GetOperation(id int64) (servers.Operation, error)
+	StreamLogs(
+		ctx context.Context,
+		id int64,
+		opts servers.LogOptions,
+		ready func(),
+		emit func(servers.LogLine) error,
+	) error
+	SendCommand(ctx context.Context, id int64, command string) error
 }
 
 type serverRequest struct {
@@ -53,8 +61,9 @@ func (req serverRequest) input() servers.Input {
 }
 
 type serverAPI struct {
-	service ServerService
-	logger  *slog.Logger
+	service  ServerService
+	logger   *slog.Logger
+	shutdown <-chan struct{}
 }
 
 func (a serverAPI) unavailable(w http.ResponseWriter) bool {
@@ -234,12 +243,14 @@ func statusForServerError(code string) int {
 	switch code {
 	case "invalid_name", "invalid_type", "invalid_version", "invalid_ports",
 		"invalid_limits", "invalid_env", "reserved_env", "eula_required",
-		"name_confirmation_mismatch", "config_required":
+		"name_confirmation_mismatch", "config_required", "invalid_request",
+		"invalid_command":
 		return http.StatusBadRequest
 	case "not_found", "container_not_found", "operation_not_found":
 		return http.StatusNotFound
 	case "name_taken", "port_in_use", "server_running", "server_not_running",
-		"insufficient_capacity", "operation_in_progress", "not_owned":
+		"insufficient_capacity", "operation_in_progress", "not_owned",
+		"console_unavailable":
 		return http.StatusConflict
 	case "docker_unavailable":
 		return http.StatusServiceUnavailable
