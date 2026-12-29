@@ -32,6 +32,11 @@ export interface ServerInput {
   env: Record<string, string>
 }
 
+export interface ServerLogLine {
+  stream: string
+  line: string
+}
+
 export interface Operation {
   id: number
   type: string
@@ -85,6 +90,19 @@ export function stopServer(id: number, csrfToken: string | null): Promise<Operat
 
 export function restartServer(id: number, csrfToken: string | null): Promise<Operation> {
   return apiPost<Operation>(`/api/v1/servers/${id}/restart`, {}, { csrfToken })
+}
+
+export function serverLogsUrl(id: number, search = ''): string {
+  const query = search === '' ? '' : `?${new URLSearchParams({ search }).toString()}`
+  return `/api/v1/servers/${id}/logs/stream${query}`
+}
+
+export function sendConsoleCommand(
+  id: number,
+  command: string,
+  csrfToken: string | null,
+): Promise<void> {
+  return apiPost<void>(`/api/v1/servers/${id}/console`, { command }, { csrfToken })
 }
 
 export function getOperation(id: number): Promise<Operation> {

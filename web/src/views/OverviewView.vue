@@ -168,6 +168,10 @@ function editServer(id: number): void {
   void router.push({ name: 'server-edit', params: { id } })
 }
 
+function openConsole(id: number): void {
+  void router.push({ name: 'server-console', params: { id } })
+}
+
 function createServer(): void {
   void router.push({ name: 'server-create' })
 }
@@ -406,6 +410,14 @@ onUnmounted(() => {
                   @click="restartAction(server.id)"
                 >
                   {{ t('servers.actions.restart') }}
+                </v-btn>
+                <v-btn
+                  size="small"
+                  variant="text"
+                  data-action="console"
+                  @click="openConsole(server.id)"
+                >
+                  {{ t('servers.actions.console') }}
                 </v-btn>
                 <v-btn
                   size="small"
