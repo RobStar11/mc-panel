@@ -68,10 +68,10 @@ func dashboardStreamHandler(dashboard Dashboard, shutdown <-chan struct{}, logge
 	}
 }
 
-func writeSSEEvent(w http.ResponseWriter, flusher http.Flusher, event monitor.Event) error {
+func writeSSEEvent(w http.ResponseWriter, flusher http.Flusher, event any) error {
 	payload, err := json.Marshal(event)
 	if err != nil {
-		return fmt.Errorf("marshal dashboard event: %w", err)
+		return fmt.Errorf("marshal SSE event: %w", err)
 	}
 	if _, err := fmt.Fprintf(w, "data: %s\n\n", payload); err != nil {
 		return err

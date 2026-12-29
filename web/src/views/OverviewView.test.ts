@@ -261,6 +261,9 @@ describe('OverviewView', () => {
 
     await wrapper.find('[data-server-id="1"] [data-action="edit"]').trigger('click')
     expect(pushMock).toHaveBeenCalledWith({ name: 'server-edit', params: { id: 1 } })
+
+    await wrapper.find('[data-server-id="1"] [data-action="console"]').trigger('click')
+    expect(pushMock).toHaveBeenCalledWith({ name: 'server-console', params: { id: 1 } })
   })
 
   it('runs lifecycle actions, polls operation progress, and refreshes the dashboard', async () => {

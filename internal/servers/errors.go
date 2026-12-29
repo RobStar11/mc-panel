@@ -47,6 +47,12 @@ func ErrorCode(err error) string {
 		return "operation_not_found"
 	case errors.Is(err, ErrNameConfirmation):
 		return "name_confirmation_mismatch"
+	case errors.Is(err, ErrInvalidLogOptions):
+		return "invalid_request"
+	case errors.Is(err, ErrInvalidCommand):
+		return "invalid_command"
+	case errors.Is(err, ErrConsoleUnavailable):
+		return "console_unavailable"
 	case errors.Is(err, ErrContainerNotFound), errors.Is(err, docker.ErrContainerNotFound):
 		return "container_not_found"
 	case errors.Is(err, docker.ErrNotOwned):

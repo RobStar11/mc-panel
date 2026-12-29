@@ -30,7 +30,7 @@ Implementation milestones from the initial requirements. Each milestone closes w
 - Enforce CPU/RAM limits with serialized capacity checks; storage limits use soft monitoring and alerting from Docker volume usage, with no hard quota.
 - Exit: created servers survive panel restarts, actions appear in the dashboard, and limits are enforced.
 
-## M4 — Logs and console
+## M4 — Logs and console (done)
 
 - Stream logs through the Docker API and SSE, with tail history and basic filters.
 - Send console commands; decide the transport compatible with the unmodified image: RCON, `docker exec`, or stdin/attach.

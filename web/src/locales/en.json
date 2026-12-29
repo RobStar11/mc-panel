@@ -100,6 +100,28 @@
       "unknown": "Unknown"
     }
   },
+  "console": {
+    "title": "Logs and console",
+    "back": "Back to dashboard",
+    "logsTitle": "Server logs",
+    "filterLabel": "Filter logs",
+    "filterHint": "Case-insensitive substring filter applied by the server.",
+    "applyFilter": "Apply",
+    "retry": "Retry",
+    "noLogs": "No log lines yet.",
+    "commandTitle": "Console command",
+    "commandLabel": "Command",
+    "send": "Send",
+    "sending": "Sending...",
+    "commandHint": "Runs through the server console. Output appears in the logs.",
+    "serverNotRunning": "Start the server to send console commands.",
+    "serverUnknown": "Server state is not available yet.",
+    "connection": {
+      "connecting": "Connecting...",
+      "live": "Live",
+      "reconnecting": "Reconnecting..."
+    }
+  },
   "servers": {
     "createTitle": "Create server",
     "editTitle": "Edit server",
@@ -128,6 +150,7 @@
       "start": "Start",
       "stop": "Stop",
       "restart": "Restart",
+      "console": "Console",
       "edit": "Edit",
       "delete": "Delete"
     },
@@ -173,7 +196,9 @@
       "invalid_ports": "Enter a valid host port.",
       "invalid_limits": "Limits must be positive numbers.",
       "invalid_env": "Check the environment variable names and values.",
-      "reserved_env": "EULA, TYPE, VERSION, MEMORY, and SERVER_PORT are reserved.",
+      "invalid_command": "Enter a single-line command of 1-1024 characters without control characters.",
+      "console_unavailable": "The server console is unavailable. Restart the server and try again.",
+      "reserved_env": "EULA, TYPE, VERSION, MEMORY, SERVER_PORT, and CREATE_CONSOLE_IN_PIPE are reserved.",
       "eula_required": "Accept the Minecraft EULA to continue.",
       "name_taken": "A server with that name already exists.",
       "port_in_use": "That host port is already assigned to another server.",

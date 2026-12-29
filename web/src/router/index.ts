@@ -2,6 +2,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import LoginView from '../views/LoginView.vue'
 import OverviewView from '../views/OverviewView.vue'
 import ServerFormView from '../views/ServerFormView.vue'
+import ConsoleView from '../views/ConsoleView.vue'
 import { useAuthStore } from '../stores/auth'
 
 const router = createRouter({
@@ -28,6 +29,12 @@ const router = createRouter({
       path: '/servers/:id/edit',
       name: 'server-edit',
       component: ServerFormView,
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/servers/:id/console',
+      name: 'server-console',
+      component: ConsoleView,
       meta: { requiresAuth: true },
     },
   ],

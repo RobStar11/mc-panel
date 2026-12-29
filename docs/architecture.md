@@ -1,6 +1,6 @@
 # Architecture
 
-Current implementation through M3. Feature domains are added as milestones are implemented.
+Current implementation through M4. Feature domains are added as milestones are implemented.
 
 ## Repository layout
 
@@ -14,8 +14,8 @@ internal/app/        startup, dependency wiring, graceful shutdown
 internal/auth/       users, password hashing, and sessions
 internal/config/     flags and environment configuration
 internal/database/   connections and embedded migrations
-internal/docker/     Docker Engine client
-internal/httpapi/    HTTP routes, auth middleware, health, dashboard, server, and operation endpoints, embedded frontend serving
+internal/docker/     Docker Engine client: containers, logs, and console exec
+internal/httpapi/    HTTP routes, auth middleware, health, dashboard, server, log stream, console, and operation endpoints, embedded frontend serving
 internal/monitor/    Docker reconciliation, host and volume metrics, capacity, and dashboard event fan-out
 internal/servers/    server definitions, validation, store, lifecycle service, and operation manager
 migrations/          SQL migrations per engine (sqlite, postgres)
@@ -38,7 +38,7 @@ The Docker image is built in stages: Node builds the frontend, Go builds the bin
 
 ## Backend
 
-- Go `net/http` with the `chi` router. REST endpoints live under `/api/v1`; server-sent events (SSE) carry live dashboard updates and are available for future logs and progress. JSON responses use stable status and error codes that the frontend translates.
+- Go `net/http` with the `chi` router. REST endpoints live under `/api/v1`; server-sent events (SSE) carry live dashboard updates and server logs; long server operations are polled. JSON responses use stable status and error codes that the frontend translates.
 - Configuration comes from environment variables and flags, with flags taking precedence. Secrets are not stored in the repository.
 - Logging uses `log/slog` with structured text output.
 - Startup opens and migrates the database, creates the Docker client, starts the monitor, and starts the HTTP server. Shutdown handles `SIGINT`/`SIGTERM` with a bounded drain and closes dashboard streams.
@@ -59,7 +59,7 @@ Every managed Minecraft server is a Docker container running the unmodified `itz
 
 The panel assumes a dedicated Docker Engine per panel (a separate VM or a dedicated rootless daemon); shared host daemons and socket proxies are unsupported. Panel-managed containers use the name `mc-panel-<id>`, labels `mc-panel.managed=true`, `mc-panel.server-id=<id>`, and `mc-panel.config-hash=<sha256>`, the shared bridge network `mc-panel`, and the named volume `mc-panel-data-<id>` at `/data`; the image stays the unmodified `itzg/minecraft-server:latest`. The Docker adapter filters container lists by the labels, rejects inspect or actions on unowned containers, and rejects removal of volumes not named for panel data as defense in depth.
 
-New servers always start from a complete stored definition; `monitor` auto-registration of labeled containers without a row remains only a compatibility path for containers created before M3. Containers are configured with `EULA=TRUE`, `TYPE`, `VERSION`, `MEMORY` at 80% of the RAM limit in MiB, `SERVER_PORT=25565`, sorted user environment variables, `NanoCPUs` for the CPU limit, equal memory and swap limits, and a 75-second stop timeout. The config hash covers image, environment, ports, and container limits, excluding the display name and the soft storage limit. Port mappings are stored per `(container_port, protocol)` and passed as all bindings to Docker; the API accepts a list requiring one `25565/tcp` mapping, while the current UI exposes one configurable host port. Reserved env keys (`EULA`, `TYPE`, `VERSION`, `MEMORY`, `SERVER_PORT`) are rejected case-insensitively and raw env values are never logged.
+New servers always start from a complete stored definition; `monitor` auto-registration of labeled containers without a row remains only a compatibility path for containers created before M3. Containers are configured with `EULA=TRUE`, `TYPE`, `VERSION`, `MEMORY` at 80% of the RAM limit in MiB, `SERVER_PORT=25565`, `CREATE_CONSOLE_IN_PIPE=true`, sorted user environment variables, `NanoCPUs` for the CPU limit, equal memory and swap limits, and a 75-second stop timeout. The config hash covers image, environment, ports, and container limits, excluding the display name and the soft storage limit. Port mappings are stored per `(container_port, protocol)` and passed as all bindings to Docker; the API accepts a list requiring one `25565/tcp` mapping, while the current UI exposes one configurable host port. Reserved env keys (`EULA`, `TYPE`, `VERSION`, `MEMORY`, `SERVER_PORT`, `CREATE_CONSOLE_IN_PIPE`) are rejected case-insensitively and raw env values are never logged.
 
 ## Monitoring and dashboard
 
@@ -80,6 +80,14 @@ Storage limits are soft: the monitor polls Docker `/system/df` for local `mc-pan
 Operations are single-flight per server and capacity checks are serialized. Create validates configuration and capacity, stores the row, ensures the image, network, and volume, creates a stopped container, and cleans up the row and any volume it created on failure while preserving pre-existing volumes. Start rechecks capacity and recreates a missing or hash-mismatched container for configured servers; legacy unconfigured rows only start an existing container. Update always allows name changes and permits container-affecting changes only while the container is stopped (`409 server_running`), with stored changes applied on the next start. Delete requires `confirm` matching the exact server name, removes the container, optionally removes the data volume when `deleteVolume=true`, and then removes the database row.
 
 The UI adds create/edit forms, dashboard lifecycle actions, a delete confirmation dialog with volume deletion checked by default, an operation progress dialog, and storage usage and exceeded alerts. All user-facing strings remain externalized in `web/src/locales/`.
+
+## Logs and console
+
+`GET /api/v1/servers/{id}/logs/stream` is an authenticated SSE route backed by Docker `ContainerLogs` (stdout and stderr, follow) demultiplexed with `stdcopy`. It accepts `tail` (default 200, range 1-2000) and an optional case-insensitive `search` substring up to 200 characters, verifies server existence and container ownership, caps lines at 16 KiB, and emits `{type:"log", data:{stream, line}}` events. Stopped containers still serve historical logs; disconnect or shutdown cancels the Docker stream.
+
+`POST /api/v1/servers/{id}/console` is authenticated and CSRF-protected. It validates a trimmed single-line command of 1-1024 characters without control characters, requires a running container, and sends it through `docker exec` of `/usr/local/bin/mc-send-to-console` as one argv element with no shell, running as the container `UID` (default 1000). Containers set `CREATE_CONSOLE_IN_PIPE=true` so the image creates the console named pipe. Exec is detached, inspected with a 10-second timeout, and checked for exit code 0; missing pipe configuration or helper failure maps to `409 console_unavailable`. Command content is never written to panel logs or errors, while command output appears in server logs.
+
+The frontend adds a `/servers/:id/console` view linked from each dashboard server card. It streams logs with connection status, reconnect and retry, a server-side text filter, auto-scroll, and a local cap of about 1000 lines; the command input submits on Enter/Send and stays disabled unless the dashboard store reports the server as running. No new frontend dependencies or database migrations are required.
 
 ## Frontend
 

@@ -33,6 +33,15 @@ type fakeServerService struct {
 	lastConfirm   string
 	lastAction    string
 	calls         []string
+
+	logs          []servers.LogLine
+	logsErr       error
+	logsStreamErr error
+	logsStarted   chan<- struct{}
+	logsWait      <-chan struct{}
+	lastLogOpts   servers.LogOptions
+	lastCommand   string
+	consoleErr    error
 }
 
 func (f *fakeServerService) record(name string) {
@@ -96,6 +105,47 @@ func (f *fakeServerService) GetOperation(id int64) (servers.Operation, error) {
 	f.record("operation")
 	f.lastID = id
 	return f.op, f.opErr
+}
+
+func (f *fakeServerService) StreamLogs(
+	ctx context.Context,
+	id int64,
+	opts servers.LogOptions,
+	ready func(),
+	emit func(servers.LogLine) error,
+) error {
+	f.record("logs")
+	f.lastID = id
+	f.lastLogOpts = opts
+	if f.logsErr != nil {
+		return f.logsErr
+	}
+	if ready != nil {
+		ready()
+	}
+	if f.logsStarted != nil {
+		f.logsStarted <- struct{}{}
+	}
+	if f.logsWait != nil {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-f.logsWait:
+		}
+	}
+	for _, line := range f.logs {
+		if err := emit(line); err != nil {
+			return err
+		}
+	}
+	return f.logsStreamErr
+}
+
+func (f *fakeServerService) SendCommand(ctx context.Context, id int64, command string) error {
+	f.record("console")
+	f.lastID = id
+	f.lastCommand = command
+	return f.consoleErr
 }
 
 func testServersRouter(t *testing.T, svc ServerService) (http.Handler, *sqlx.DB) {

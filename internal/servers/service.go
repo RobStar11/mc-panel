@@ -29,6 +29,8 @@ type Docker interface {
 	RemoveServerContainer(ctx context.Context, serverID int64) error
 	HostInfo(ctx context.Context) (docker.HostInfo, error)
 	ListManagedContainers(ctx context.Context) ([]docker.ManagedContainer, error)
+	OpenServerLogs(ctx context.Context, serverID int64, opts docker.LogOptions) (docker.LogStream, error)
+	SendServerCommand(ctx context.Context, serverID int64, command string) error
 }
 
 // Refresher asks the dashboard monitor to reconcile after a mutation.

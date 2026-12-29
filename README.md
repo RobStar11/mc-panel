@@ -2,11 +2,11 @@
 
 Open-source web panel to manage Minecraft servers running on Docker with [`itzg/docker-minecraft-server`](https://github.com/itzg/docker-minecraft-server).
 
-Features include a live resource dashboard and server management (create, edit, delete, start, stop, restart with CPU/RAM limits and soft storage alerts); planned features include backups, logs and console, player and ban management, file editing, modpack/plugin management, and server import/export. Optional [`itzg/mc-router`](https://github.com/itzg/mc-router) and [`itzg/docker-mc-backup`](https://github.com/itzg/docker-mc-backup) integration is also planned. See [requirements](docs/requirements.md).
+Features include a live resource dashboard, server management (create, edit, delete, start, stop, restart with CPU/RAM limits and soft storage alerts), and live logs and console; planned features include backups, player and ban management, file editing, modpack/plugin management, and server import/export. Optional [`itzg/mc-router`](https://github.com/itzg/mc-router) and [`itzg/docker-mc-backup`](https://github.com/itzg/docker-mc-backup) integration is also planned. See [requirements](docs/requirements.md).
 
 ## Status
 
-Milestone 0 scaffold, authentication, M2 Docker inventory plus live dashboard, and M3 server management: Go API with health endpoint, embedded SQLite/PostgreSQL migrations, Docker Engine check, managed-server reconciliation, host and per-server resource metrics, capacity accounting, server CRUD with stored definitions, container lifecycle operations, CPU/RAM limits, storage usage monitoring with alerts, and a live Vue 3 dashboard with English i18n. First-run admin setup, sessions, CSRF protection, rate limiting, and security headers are included. Multi-stage Dockerfile and Compose files are included. See [architecture](docs/architecture.md) and [decisions](docs/decisions.md).
+Milestone 0 scaffold, authentication, M2 Docker inventory plus live dashboard, M3 server management, and M4 logs and console: Go API with health endpoint, embedded SQLite/PostgreSQL migrations, Docker Engine check, managed-server reconciliation, host and per-server resource metrics, capacity accounting, server CRUD with stored definitions, container lifecycle operations, CPU/RAM limits, storage usage monitoring with alerts, SSE server log streaming with tail history and filters, a console command endpoint using `docker exec`, and a live Vue 3 dashboard and console view with English i18n. First-run admin setup, sessions, CSRF protection, rate limiting, and security headers are included. Multi-stage Dockerfile and Compose files are included. See [architecture](docs/architecture.md) and [decisions](docs/decisions.md).
 
 ## Requirements
 
@@ -66,6 +66,12 @@ PostgreSQL integration tests run when `MC_PANEL_TEST_POSTGRES_DSN` is set to a `
 After signing in, create a server from the dashboard. New servers always store a complete definition: name, type (`VANILLA`, `PAPER`, `FABRIC`, `FORGE`, `NEOFORGE`, or `QUILT`), version (`LATEST` or a concrete version), EULA acceptance, a host port mapped to `25565/tcp`, optional CPU/RAM/storage limits, and environment variables. The API accepts multiple port mappings while the current UI exposes one host port. Containers run the unmodified `itzg/minecraft-server:latest` image, are named `mc-panel-<id>`, mount `mc-panel-data-<id>` at `/data`, and join the `mc-panel` bridge network. Panel-managed containers created before M3 without stored definitions remain visible and startable while their container exists, but are never recreated automatically.
 
 CPU and memory limits are enforced against host capacity with a 10% growth margin; edit container configuration only while the server is stopped. Storage limits are soft: volume usage is monitored about every minute and the dashboard and server log warn when usage exceeds the limit, without a hard Docker quota. Deleting a server requires typing its exact name and optionally removes its data volume (checked by default).
+
+### Logs and console
+
+Open a server's **Console** from the dashboard at `/servers/:id/console`. The log panel streams Docker logs over SSE, shows the last 200 lines by default, supports a case-insensitive server-side substring filter, caps the browser history at about 1000 lines, and reconnects after errors. The command input is enabled only while the server container is running; Enter or **Send** posts to `POST /api/v1/servers/{id}/console`.
+
+Console commands run through the unmodified image's `/usr/local/bin/mc-send-to-console` helper via `docker exec`, passed as a single argv argument with no shell, as the container `UID`. Managed containers set `CREATE_CONSOLE_IN_PIPE=true` (reserved against user environment variables) to enable the named pipe. RCON is not used. The panel never logs command content; command output appears in the server logs. Containers created before M4 recreate from their stored definition on the next start, preserving the data volume.
 
 ### Run with Docker
 

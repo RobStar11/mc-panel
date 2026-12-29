@@ -19,11 +19,12 @@ var allowedTypes = map[string]struct{}{
 }
 
 var reservedEnvKeys = map[string]struct{}{
-	"EULA":        {},
-	"TYPE":        {},
-	"VERSION":     {},
-	"MEMORY":      {},
-	"SERVER_PORT": {},
+	"EULA":                   {},
+	"TYPE":                   {},
+	"VERSION":                {},
+	"MEMORY":                 {},
+	"SERVER_PORT":            {},
+	"CREATE_CONSOLE_IN_PIPE": {},
 }
 
 // ValidateInput normalizes and validates a create or update request.

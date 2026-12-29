@@ -200,3 +200,66 @@ body {
 .delete-confirm-field {
   margin-top: 1rem;
 }
+
+.console-card {
+  margin-top: 1.5rem;
+}
+
+.console-card-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.console-filter,
+.console-command {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.console-filter .v-input,
+.console-command .v-input {
+  flex: 1 1 260px;
+}
+
+.console-log {
+  height: 22rem;
+  overflow-y: auto;
+  margin-top: 1rem;
+  padding: 0.75rem;
+  border-radius: 4px;
+  background: #111;
+  color: #eee;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.console-log-line {
+  display: flex;
+  gap: 0.75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.console-stream {
+  flex: 0 0 3.5rem;
+  opacity: 0.6;
+  user-select: none;
+}
+
+.console-log-line[data-stream='stderr'] {
+  color: #ffb4a8;
+}
+
+.console-command {
+  align-items: flex-start;
+}
+
+[data-command-error] {
+  margin-top: 0.75rem;
+}

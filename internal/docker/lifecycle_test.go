@@ -126,6 +126,7 @@ func TestCreateServerContainerBuildsManagedSpec(t *testing.T) {
 		"VERSION=LATEST",
 		"MEMORY=3276M",
 		"SERVER_PORT=25565",
+		"CREATE_CONSOLE_IN_PIPE=true",
 		"DIFFICULTY=hard",
 		"MAX_PLAYERS=20",
 	}
