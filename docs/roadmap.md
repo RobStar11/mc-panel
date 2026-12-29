@@ -13,13 +13,13 @@ Implementation milestones from the initial requirements. Each milestone closes w
 - CI for `go vet`/`go test`, frontend tests/typecheck/build, Docker build, and PostgreSQL tests.
 - Exit: no management route is accessible without a session; health stays public; auth and CSRF tests pass.
 
-## M2 — Docker integration, inventory, and live dashboard
+## M2 — Docker integration, inventory, and live dashboard (done)
 
-- Container conventions: label managed containers (`mc-panel.managed=true`, `mc-panel.server-id=<id>`) and enforce ownership on every list, inspect, and action; decide names, networks, and data directory/volume.
+- Container conventions: managed containers use `mc-panel-<id>`, labels `mc-panel.managed=true` and `mc-panel.server-id=<id>`, bridge network `mc-panel`, and volume `mc-panel-data-<id>` at `/data`; ownership is enforced on every list, inspect, and action.
 - Docker isolation: use a dedicated Docker Engine per panel (separate VM or dedicated rootless daemon) through `DOCKER_HOST`; shared host daemons and socket proxies are unsupported.
-- Add a Docker adapter with a fake for tests: list/inspect containers, events, and stats.
-- Persist managed server metadata and reconcile it with Docker.
-- Add the live dashboard: per-server state, host and per-server CPU/RAM, and disk usage when available; stream updates with SSE.
+- Docker adapter with a test-only fake: managed list/inspect containers, host info, stats with previous sample, and coalesced events.
+- Persist `servers(id, name)` and reconcile it with Docker on startup, events, and a periodic timer; auto-register labeled containers and report missing or unknown state.
+- Live dashboard: per-server state and CPU/RAM, host CPU/RAM/disk when available, capacity from reservations with a 10% margin, and SSE snapshots plus per-server stats deltas.
 - Exit: managed containers are detected and updated without a refresh; Docker unavailability degrades cleanly.
 
 ## M3 — Servers: create, edit, delete, lifecycle, and limits

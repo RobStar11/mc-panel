@@ -51,8 +51,8 @@ func TestPostgresAuthFlow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Migrate() error = %v", err)
 	}
-	if applied != 2 {
-		t.Fatalf("first Migrate() applied = %d, want 2", applied)
+	if applied != 3 {
+		t.Fatalf("first Migrate() applied = %d, want 3", applied)
 	}
 	applied, err = database.Migrate(ctx, db, database.DriverPostgres, logger)
 	if err != nil {
