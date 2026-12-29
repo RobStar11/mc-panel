@@ -1,12 +1,14 @@
 package monitor
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"syscall"
 	"testing"
@@ -25,6 +27,23 @@ type fakeDocker struct {
 	stats      map[string]docker.ContainerStats
 	statsErr   map[string]error
 	statsCalls []string
+	usage      map[string]int64
+	usageErr   error
+	usageCalls int
+}
+
+func (f *fakeDocker) VolumeUsage(context.Context) (map[string]int64, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.usageCalls++
+	if f.usageErr != nil {
+		return nil, f.usageErr
+	}
+	usage := make(map[string]int64, len(f.usage))
+	for name, size := range f.usage {
+		usage[name] = size
+	}
+	return usage, nil
 }
 
 func (f *fakeDocker) HostInfo(context.Context) (docker.HostInfo, error) {
@@ -348,5 +367,92 @@ func TestCollectStatsUpdatesRunningServersAndBroadcastsDeltas(t *testing.T) {
 		}
 	default:
 		t.Fatal("no stats error delta broadcast")
+	}
+}
+
+func TestCollectStorageReportsUsageAlertsOnceAndClears(t *testing.T) {
+	fake := &fakeDocker{
+		info: docker.HostInfo{CPUCount: 4, MemoryTotalBytes: 8 << 30, DockerRootDir: "/var/lib/docker"},
+		usage: map[string]int64{
+			"mc-panel-data-1": 150,
+			"mc-panel-data-3": 12,
+		},
+	}
+	monitor, db, _ := testMonitor(t, fake)
+	monitor.host.statfs = func(string, *syscall.Statfs_t) error { return errors.New("no disk stats") }
+	var logs bytes.Buffer
+	monitor.logger = slog.New(slog.NewTextHandler(&logs, nil))
+	if _, err := db.Exec(`INSERT INTO servers (id, name, storage_limit_bytes) VALUES
+		(1, 'survival', 100), (2, 'creative', 100), (3, 'unlimited', NULL)`); err != nil {
+		t.Fatalf("insert servers: %v", err)
+	}
+	monitor.refresh(context.Background())
+
+	events, _, unsubscribe := monitor.Subscribe()
+	defer unsubscribe()
+	monitor.collectStorage(context.Background())
+
+	snapshot := monitor.Snapshot()
+	survival, creative, unlimited := snapshot.Servers[0], snapshot.Servers[1], snapshot.Servers[2]
+	if survival.StorageUsageBytes == nil || *survival.StorageUsageBytes != 150 ||
+		survival.StorageLimitBytes == nil || *survival.StorageLimitBytes != 100 ||
+		!survival.StorageExceeded {
+		t.Errorf("survival = %+v", survival)
+	}
+	if creative.StorageUsageBytes != nil || creative.StorageExceeded ||
+		creative.StorageLimitBytes == nil || *creative.StorageLimitBytes != 100 {
+		t.Errorf("creative = %+v", creative)
+	}
+	if unlimited.StorageUsageBytes == nil || *unlimited.StorageUsageBytes != 12 ||
+		unlimited.StorageLimitBytes != nil || unlimited.StorageExceeded {
+		t.Errorf("unlimited = %+v", unlimited)
+	}
+	if lines := strings.Count(logs.String(), "server storage limit exceeded"); lines != 1 {
+		t.Errorf("storage warning lines = %d, want 1; logs = %s", lines, logs.String())
+	}
+	select {
+	case event := <-events:
+		stored, ok := event.Data.(Snapshot)
+		if event.Type != EventSnapshot || !ok || len(stored.Servers) != 3 {
+			t.Errorf("event = %+v", event)
+		}
+	default:
+		t.Fatal("no snapshot broadcast after storage collection")
+	}
+
+	monitor.collectStorage(context.Background())
+	if lines := strings.Count(logs.String(), "server storage limit exceeded"); lines != 1 {
+		t.Errorf("repeated storage warning lines = %d, want 1", lines)
+	}
+
+	fake.mu.Lock()
+	fake.usage["mc-panel-data-1"] = 100
+	fake.mu.Unlock()
+	monitor.collectStorage(context.Background())
+	snapshot = monitor.Snapshot()
+	if snapshot.Servers[0].StorageUsageBytes == nil || *snapshot.Servers[0].StorageUsageBytes != 100 ||
+		snapshot.Servers[0].StorageExceeded {
+		t.Errorf("survival after shrinking = %+v", snapshot.Servers[0])
+	}
+	if snapshot.Servers[1].StorageUsageBytes != nil {
+		t.Errorf("creative should stay unavailable: %+v", snapshot.Servers[1])
+	}
+
+	fake.mu.Lock()
+	fake.usage["mc-panel-data-1"] = 101
+	fake.mu.Unlock()
+	monitor.collectStorage(context.Background())
+	if lines := strings.Count(logs.String(), "server storage limit exceeded"); lines != 2 {
+		t.Errorf("re-crossed storage warning lines = %d, want 2", lines)
+	}
+
+	// A failed Docker query keeps the last known usage instead of clearing it.
+	fake.mu.Lock()
+	fake.usageErr = errors.New("daemon unreachable")
+	fake.mu.Unlock()
+	monitor.collectStorage(context.Background())
+	snapshot = monitor.Snapshot()
+	if snapshot.Servers[0].StorageUsageBytes == nil || *snapshot.Servers[0].StorageUsageBytes != 101 {
+		t.Errorf("survival after query failure = %+v", snapshot.Servers[0])
 	}
 }

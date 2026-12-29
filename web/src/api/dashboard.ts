@@ -30,8 +30,11 @@ export interface DashboardServer {
   state: string
   cpuLimitCores: number | null
   memoryLimitBytes: number | null
+  storageLimitBytes: number | null
   cpuUsageCores: number | null
   memoryUsageBytes: number | null
+  storageUsageBytes: number | null
+  storageExceeded: boolean
 }
 
 export interface DashboardSnapshot {

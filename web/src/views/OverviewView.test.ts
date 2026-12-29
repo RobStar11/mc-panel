@@ -5,7 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DashboardSnapshot } from '../api/dashboard'
 import i18n from '../locales'
 import { createPanelVuetify } from '../plugins/vuetify'
+import { useAuthStore } from '../stores/auth'
 import OverviewView from './OverviewView.vue'
+
+const pushMock = vi.hoisted(() => vi.fn())
+
+vi.mock('vue-router', () => ({
+  useRouter: () => ({ push: pushMock }),
+}))
 
 class FakeEventSource {
   static instances: FakeEventSource[] = []
@@ -34,10 +41,16 @@ class FakeEventSource {
   }
 }
 
-function mountView() {
+const VDialogStub = {
+  props: ['modelValue'],
+  template: '<div v-if="modelValue" class="v-dialog-stub"><slot /></div>',
+}
+
+function mountView(pinia = createPinia()) {
   return mount(OverviewView, {
     global: {
-      plugins: [createPinia(), createPanelVuetify(), i18n],
+      plugins: [pinia, createPanelVuetify(), i18n],
+      stubs: { VDialog: VDialogStub },
     },
   })
 }
@@ -80,8 +93,11 @@ function makeSnapshot(): DashboardSnapshot {
         state: 'running',
         cpuLimitCores: 2,
         memoryLimitBytes: 2 * gib,
+        storageLimitBytes: null,
         cpuUsageCores: 0.5,
         memoryUsageBytes: gib,
+        storageUsageBytes: null,
+        storageExceeded: false,
       },
       {
         id: 2,
@@ -90,8 +106,11 @@ function makeSnapshot(): DashboardSnapshot {
         state: 'running',
         cpuLimitCores: 4,
         memoryLimitBytes: 4 * gib,
+        storageLimitBytes: null,
         cpuUsageCores: 0.5,
         memoryUsageBytes: gib,
+        storageUsageBytes: null,
+        storageExceeded: false,
       },
     ],
   }
@@ -105,8 +124,10 @@ describe('OverviewView', () => {
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     vi.unstubAllGlobals()
     vi.clearAllMocks()
+    document.body.innerHTML = ''
   })
 
   it('shows host, capacity, and server metrics and updates only the changed server live', async () => {
@@ -182,8 +203,11 @@ describe('OverviewView', () => {
         state: 'unknown',
         cpuLimitCores: null,
         memoryLimitBytes: null,
+        storageLimitBytes: null,
         cpuUsageCores: null,
         memoryUsageBytes: null,
+        storageUsageBytes: null,
+        storageExceeded: false,
       },
     ]
     vi.mocked(fetch).mockResolvedValue(jsonResponse(snapshot))
@@ -204,5 +228,141 @@ describe('OverviewView', () => {
     await flushPromises()
 
     expect(wrapper.text()).toContain('Could not load the dashboard.')
+  })
+
+  it('shows storage usage and exceeded alerts', async () => {
+    const snapshot = makeSnapshot()
+    snapshot.servers[0].storageLimitBytes = 2 * gib
+    snapshot.servers[0].storageUsageBytes = 3 * gib
+    snapshot.servers[0].storageExceeded = true
+    snapshot.servers[1].storageLimitBytes = 4 * gib
+    snapshot.servers[1].storageUsageBytes = gib
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(snapshot))
+
+    const wrapper = mountView()
+    await flushPromises()
+
+    const exceeded = wrapper.find('[data-server-id="1"]')
+    expect(exceeded.text()).toContain('3 GiB / 2 GiB')
+    expect(exceeded.find('[data-storage-alert]').text()).toContain('Storage limit exceeded')
+    const normal = wrapper.find('[data-server-id="2"]')
+    expect(normal.text()).toContain('1 GiB / 4 GiB')
+    expect(normal.find('[data-storage-alert]').exists()).toBe(false)
+  })
+
+  it('navigates to create and edit views', async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(makeSnapshot()))
+
+    const wrapper = mountView()
+    await flushPromises()
+
+    await wrapper.find('[data-create-server]').trigger('click')
+    expect(pushMock).toHaveBeenCalledWith({ name: 'server-create' })
+
+    await wrapper.find('[data-server-id="1"] [data-action="edit"]').trigger('click')
+    expect(pushMock).toHaveBeenCalledWith({ name: 'server-edit', params: { id: 1 } })
+  })
+
+  it('runs lifecycle actions, polls operation progress, and refreshes the dashboard', async () => {
+    vi.useFakeTimers()
+    const initial = makeSnapshot()
+    initial.servers[0].state = 'exited'
+    const completed = makeSnapshot()
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(jsonResponse(initial))
+      .mockResolvedValueOnce(
+        jsonResponse({ id: 5, type: 'start', serverId: 1, phase: 'queued' }, 202),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse({ id: 5, type: 'start', serverId: 1, phase: 'pulling_image' }),
+      )
+      .mockResolvedValueOnce(jsonResponse({ id: 5, type: 'start', serverId: 1, phase: 'done' }))
+      .mockResolvedValueOnce(jsonResponse(completed))
+    const pinia = createPinia()
+    const auth = useAuthStore(pinia)
+    auth.csrfToken = 'csrf-token'
+    const wrapper = mountView(pinia)
+    await flushPromises()
+
+    const card = wrapper.find('[data-server-id="1"]')
+    expect(card.find('[data-action="stop"]').exists()).toBe(false)
+    await card.find('[data-action="start"]').trigger('click')
+    await flushPromises()
+
+    expect(fetch).toHaveBeenNthCalledWith(2, '/api/v1/servers/1/start', {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': 'csrf-token',
+      },
+      body: '{}',
+    })
+    expect(wrapper.text()).toContain('Queued')
+
+    await vi.advanceTimersByTimeAsync(500)
+    await flushPromises()
+    expect(fetch).toHaveBeenNthCalledWith(3, '/api/v1/operations/5', {
+      headers: { Accept: 'application/json' },
+    })
+    expect(wrapper.text()).toContain('Pulling image')
+
+    await vi.advanceTimersByTimeAsync(500)
+    await flushPromises()
+    expect(fetch).toHaveBeenNthCalledWith(4, '/api/v1/operations/5', {
+      headers: { Accept: 'application/json' },
+    })
+    expect(wrapper.text()).toContain('Operation completed')
+    expect(fetch).toHaveBeenNthCalledWith(5, '/api/v1/dashboard', {
+      headers: { Accept: 'application/json' },
+    })
+  })
+
+  it('requires the exact server name before deleting and defaults to deleting the volume', async () => {
+    vi.useFakeTimers()
+    vi.mocked(fetch)
+      .mockResolvedValueOnce(jsonResponse(makeSnapshot()))
+      .mockResolvedValueOnce(
+        jsonResponse({ id: 6, type: 'delete', serverId: 1, phase: 'queued' }, 202),
+      )
+      .mockResolvedValueOnce(jsonResponse({ id: 6, type: 'delete', serverId: 1, phase: 'done' }))
+      .mockResolvedValueOnce(jsonResponse(makeSnapshot()))
+    const pinia = createPinia()
+    const auth = useAuthStore(pinia)
+    auth.csrfToken = 'csrf-token'
+    const wrapper = mountView(pinia)
+    await flushPromises()
+
+    await wrapper.find('[data-server-id="1"] [data-action="delete"]').trigger('click')
+    await flushPromises()
+    const confirmButton = wrapper.find('[data-confirm-delete]')
+    expect(confirmButton.attributes('disabled')).toBeDefined()
+
+    const confirmInput = wrapper.find('input[name="delete_confirm"]')
+    await confirmInput.setValue('mc-panel-')
+    expect(confirmButton.attributes('disabled')).toBeDefined()
+
+    await confirmInput.setValue('mc-panel-1')
+    expect(confirmButton.attributes('disabled')).toBeUndefined()
+    await confirmButton.trigger('click')
+    await flushPromises()
+
+    const deleteCall = vi.mocked(fetch).mock.calls[1]
+    expect(deleteCall[0]).toBe(
+      '/api/v1/servers/1?deleteVolume=true&confirm=mc-panel-1',
+    )
+    expect(deleteCall[1]).toMatchObject({
+      method: 'DELETE',
+      headers: {
+        Accept: 'application/json',
+        'X-CSRF-Token': 'csrf-token',
+      },
+    })
+
+    await vi.advanceTimersByTimeAsync(500)
+    await flushPromises()
+    expect(fetch).toHaveBeenNthCalledWith(4, '/api/v1/dashboard', {
+      headers: { Accept: 'application/json' },
+    })
   })
 })

@@ -40,14 +40,17 @@ type Capacity struct {
 }
 
 type Server struct {
-	ID               int64    `json:"id"`
-	Name             string   `json:"name"`
-	ContainerID      *string  `json:"containerId"`
-	State            string   `json:"state"`
-	CPULimitCores    *float64 `json:"cpuLimitCores"`
-	MemoryLimitBytes *int64   `json:"memoryLimitBytes"`
-	CPUUsageCores    *float64 `json:"cpuUsageCores"`
-	MemoryUsageBytes *uint64  `json:"memoryUsageBytes"`
+	ID                int64    `json:"id"`
+	Name              string   `json:"name"`
+	ContainerID       *string  `json:"containerId"`
+	State             string   `json:"state"`
+	CPULimitCores     *float64 `json:"cpuLimitCores"`
+	MemoryLimitBytes  *int64   `json:"memoryLimitBytes"`
+	StorageLimitBytes *int64   `json:"storageLimitBytes"`
+	CPUUsageCores     *float64 `json:"cpuUsageCores"`
+	MemoryUsageBytes  *uint64  `json:"memoryUsageBytes"`
+	StorageUsageBytes *int64   `json:"storageUsageBytes"`
+	StorageExceeded   bool     `json:"storageExceeded"`
 }
 
 // ServerStatsDelta updates one running server's live resource usage.
