@@ -25,6 +25,8 @@ const (
 	MinecraftDataTarget = "/data"
 	StopTimeoutSeconds  = 75
 	LabelConfigHash     = "mc-panel.config-hash"
+	ConsolePipeEnv      = "CREATE_CONSOLE_IN_PIPE"
+	ConsoleCommandPath  = "/usr/local/bin/mc-send-to-console"
 	serverNamePrefix    = "mc-panel-"
 	serverVolumePrefix  = "mc-panel-data-"
 	memoryPercent       = 80
@@ -213,19 +215,9 @@ func (c *Client) VolumeUsage(ctx context.Context) (map[string]int64, error) {
 // InspectServerContainer inspects the deterministic container and verifies
 // both panel ownership labels and the server ID match.
 func (c *Client) InspectServerContainer(ctx context.Context, serverID int64) (ServerContainer, error) {
-	inspect, err := c.InspectOwnedContainer(ctx, ServerContainerName(serverID))
+	inspect, err := c.inspectServerContainer(ctx, serverID)
 	if err != nil {
-		if errors.Is(err, ErrNotOwned) {
-			return ServerContainer{}, err
-		}
-		if errdefs.IsNotFound(err) {
-			return ServerContainer{}, ErrContainerNotFound
-		}
-		return ServerContainer{}, fmt.Errorf("inspect server %d container: %w", serverID, err)
-	}
-	if inspect.Config == nil || inspect.Config.Labels == nil ||
-		inspect.Config.Labels[LabelServerID] != strconv.FormatInt(serverID, 10) {
-		return ServerContainer{}, fmt.Errorf("%w: container %s has a different server id", ErrNotOwned, inspect.ID)
+		return ServerContainer{}, err
 	}
 
 	state := ""
@@ -249,6 +241,24 @@ func (c *Client) InspectServerContainer(ctx context.Context, serverID int64) (Se
 		CPULimitCores:    cpuLimit,
 		MemoryLimitBytes: memoryLimit,
 	}, nil
+}
+
+func (c *Client) inspectServerContainer(ctx context.Context, serverID int64) (container.InspectResponse, error) {
+	inspect, err := c.InspectOwnedContainer(ctx, ServerContainerName(serverID))
+	if err != nil {
+		if errors.Is(err, ErrNotOwned) {
+			return container.InspectResponse{}, err
+		}
+		if errdefs.IsNotFound(err) {
+			return container.InspectResponse{}, ErrContainerNotFound
+		}
+		return container.InspectResponse{}, fmt.Errorf("inspect server %d container: %w", serverID, err)
+	}
+	if inspect.Config == nil || inspect.Config.Labels == nil ||
+		inspect.Config.Labels[LabelServerID] != strconv.FormatInt(serverID, 10) {
+		return container.InspectResponse{}, fmt.Errorf("%w: container %s has a different server id", ErrNotOwned, inspect.ID)
+	}
+	return inspect, nil
 }
 
 // CreateServerContainer creates the stopped managed container for a server.
@@ -374,7 +384,7 @@ func containerEnv(spec ServerContainerSpec) []string {
 		}
 		env = append(env, "MEMORY="+strconv.FormatInt(memoryMiB, 10)+"M")
 	}
-	env = append(env, "SERVER_PORT=25565")
+	env = append(env, "SERVER_PORT=25565", ConsolePipeEnv+"=true")
 
 	keys := make([]string, 0, len(spec.Env))
 	for key := range spec.Env {
