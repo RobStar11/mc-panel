@@ -34,6 +34,11 @@ type ServerService interface {
 	SendCommand(ctx context.Context, id int64, command string) error
 	GetPlayers(ctx context.Context, id int64) (servers.Players, error)
 	Moderate(ctx context.Context, id int64, input servers.ModerationInput) error
+	ListFiles(ctx context.Context, id int64, path string) (servers.FileListing, error)
+	ReadTextFile(ctx context.Context, id int64, path string) (servers.TextFile, error)
+	WriteTextFile(ctx context.Context, id int64, path, content, sha256 string) error
+	DownloadFile(ctx context.Context, id int64, path string) ([]byte, string, error)
+	UploadFile(ctx context.Context, id int64, dir, filename string, content []byte) error
 }
 
 type serverRequest struct {
@@ -246,15 +251,18 @@ func statusForServerError(code string) int {
 	case "invalid_name", "invalid_type", "invalid_version", "invalid_ports",
 		"invalid_limits", "invalid_env", "reserved_env", "eula_required",
 		"name_confirmation_mismatch", "config_required", "invalid_request",
-		"invalid_command", "invalid_moderation":
+		"invalid_command", "invalid_moderation", "invalid_file_request",
+		"symlink_not_allowed":
 		return http.StatusBadRequest
-	case "player_unknown":
+	case "player_unknown", "binary_file":
 		return http.StatusUnprocessableEntity
-	case "not_found", "container_not_found", "operation_not_found":
+	case "file_too_large":
+		return http.StatusRequestEntityTooLarge
+	case "not_found", "container_not_found", "operation_not_found", "file_not_found":
 		return http.StatusNotFound
 	case "name_taken", "port_in_use", "server_running", "server_not_running",
 		"insufficient_capacity", "operation_in_progress", "not_owned",
-		"console_unavailable":
+		"console_unavailable", "file_changed":
 		return http.StatusConflict
 	case "docker_unavailable":
 		return http.StatusServiceUnavailable
