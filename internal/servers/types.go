@@ -27,6 +27,8 @@ var (
 	ErrInvalidLogOptions    = errors.New("invalid log options")
 	ErrInvalidCommand       = errors.New("invalid command")
 	ErrConsoleUnavailable   = errors.New("console unavailable")
+	ErrInvalidModeration    = errors.New("invalid moderation action")
+	ErrPlayerUnknown        = errors.New("player could not be resolved")
 )
 
 // Port is one distinct host-to-container port mapping.

@@ -31,6 +31,8 @@ type Docker interface {
 	ListManagedContainers(ctx context.Context) ([]docker.ManagedContainer, error)
 	OpenServerLogs(ctx context.Context, serverID int64, opts docker.LogOptions) (docker.LogStream, error)
 	SendServerCommand(ctx context.Context, serverID int64, command string) error
+	ReadServerFile(ctx context.Context, serverID int64, path string) ([]byte, error)
+	WriteServerFile(ctx context.Context, serverID int64, path string, content []byte) error
 }
 
 // Refresher asks the dashboard monitor to reconcile after a mutation.
@@ -46,6 +48,8 @@ type Service struct {
 	refresher Refresher
 	logger    *slog.Logger
 	ctx       context.Context
+
+	playerDBBaseURL string
 
 	capacityMu sync.Mutex
 

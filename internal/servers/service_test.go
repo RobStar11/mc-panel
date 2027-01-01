@@ -53,6 +53,9 @@ type fakeDocker struct {
 	sentCommands  []string
 	lastSendID    int64
 	logStreamOpen bool
+
+	files        map[int64]map[string][]byte
+	writtenFiles []string
 }
 
 type fakeLogStream struct {
@@ -68,6 +71,7 @@ func newFakeDocker() *fakeDocker {
 	return &fakeDocker{
 		containers: make(map[int64]docker.ServerContainer),
 		volumes:    make(map[int64]bool),
+		files:      make(map[int64]map[string][]byte),
 		hostInfo: docker.HostInfo{
 			CPUCount:         4,
 			MemoryTotalBytes: 8 << 30,
@@ -285,6 +289,45 @@ func (f *fakeDocker) SendServerCommand(ctx context.Context, serverID int64, comm
 	}
 	f.sentCommands = append(f.sentCommands, command)
 	return nil
+}
+
+func (f *fakeDocker) ReadServerFile(ctx context.Context, serverID int64, path string) ([]byte, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.record(fmt.Sprintf("read_file:%d:%s", serverID, path))
+	if byPath, ok := f.files[serverID]; ok {
+		if content, ok := byPath[path]; ok {
+			return append([]byte(nil), content...), nil
+		}
+	}
+	return nil, docker.ErrServerFileNotFound
+}
+
+func (f *fakeDocker) WriteServerFile(ctx context.Context, serverID int64, path string, content []byte) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.record(fmt.Sprintf("write_file:%d:%s", serverID, path))
+	if f.files[serverID] == nil {
+		f.files[serverID] = make(map[string][]byte)
+	}
+	f.files[serverID][path] = append([]byte(nil), content...)
+	f.writtenFiles = append(f.writtenFiles, path)
+	return nil
+}
+
+func (f *fakeDocker) seedFile(serverID int64, path string, content []byte) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.files[serverID] == nil {
+		f.files[serverID] = make(map[string][]byte)
+	}
+	f.files[serverID][path] = append([]byte(nil), content...)
+}
+
+func (f *fakeDocker) snapshotFile(serverID int64, path string) []byte {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]byte(nil), f.files[serverID][path]...)
 }
 
 func (f *fakeDocker) snapshotCalls() []string {
