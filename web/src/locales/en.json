@@ -184,7 +184,7 @@
     "name": "Name",
     "type": "Server type",
     "version": "Version",
-    "versionHint": "Use LATEST or a concrete version",
+    "versionHint": "Pick a known release or type any version (LATEST allowed). Typing filters the list.",
     "hostPort": "Host port (25565/tcp)",
     "cpuLimit": "CPU limit (cores)",
     "memoryLimit": "Memory limit",

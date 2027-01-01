@@ -115,6 +115,29 @@ describe('ServerFormView', () => {
     expect(body.memoryLimitBytes).toBe(3 * GIB)
   })
 
+  it('offers known versions in the dropdown and still accepts a typed custom version', async () => {
+    let capturedBody = ''
+    vi.mocked(fetch).mockImplementationOnce(async (_url, init) => {
+      capturedBody = String(init?.body ?? '')
+      return jsonResponse({ error: 'invalid_limits' }, 400)
+    })
+    const wrapper = mountView()
+
+    const customVersion = wrapper
+      .findComponent({ name: 'VCombobox' })
+      .findAll('input')
+      .find((input) => input.attributes('type') !== 'hidden')
+    if (!customVersion) throw new Error('version text input not found')
+    await customVersion.setValue('1.99.9')
+    await wrapper.find('input[name="name"]').setValue('Survival')
+    await wrapper.find('input[name="eula"]').setValue(true)
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    const body = JSON.parse(capturedBody) as { version: string }
+    expect(body.version).toBe('1.99.9')
+  })
+
   it('creates a server with limits, ports, env vars, and polls the operation', async () => {
     vi.useFakeTimers()
     vi.mocked(fetch)
@@ -125,7 +148,12 @@ describe('ServerFormView', () => {
     const wrapper = mountView()
 
     await wrapper.find('input[name="name"]').setValue('Survival')
-    await wrapper.find('input[name="version"]').setValue('1.20.4')
+    const versionInput = wrapper
+      .findComponent({ name: 'VCombobox' })
+      .findAll('input')
+      .find((input) => input.attributes('type') !== 'hidden')
+    if (!versionInput) throw new Error('version text input not found')
+    await versionInput.setValue('1.20.4')
     await wrapper.find('input[name="host_port"]').setValue('25570')
     await wrapper.find('input[name="cpu_limit"]').setValue('1.5')
     await wrapper.find('input[name="memory_limit"]').setValue('2048')
