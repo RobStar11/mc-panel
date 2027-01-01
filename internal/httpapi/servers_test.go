@@ -42,6 +42,11 @@ type fakeServerService struct {
 	lastLogOpts   servers.LogOptions
 	lastCommand   string
 	consoleErr    error
+
+	players        servers.Players
+	playersErr     error
+	moderationErr  error
+	lastModeration servers.ModerationInput
 }
 
 func (f *fakeServerService) record(name string) {
@@ -146,6 +151,19 @@ func (f *fakeServerService) SendCommand(ctx context.Context, id int64, command s
 	f.lastID = id
 	f.lastCommand = command
 	return f.consoleErr
+}
+
+func (f *fakeServerService) GetPlayers(ctx context.Context, id int64) (servers.Players, error) {
+	f.record("players")
+	f.lastID = id
+	return f.players, f.playersErr
+}
+
+func (f *fakeServerService) Moderate(ctx context.Context, id int64, input servers.ModerationInput) error {
+	f.record("moderation")
+	f.lastID = id
+	f.lastModeration = input
+	return f.moderationErr
 }
 
 func testServersRouter(t *testing.T, svc ServerService) (http.Handler, *sqlx.DB) {

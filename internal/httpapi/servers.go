@@ -32,6 +32,8 @@ type ServerService interface {
 		emit func(servers.LogLine) error,
 	) error
 	SendCommand(ctx context.Context, id int64, command string) error
+	GetPlayers(ctx context.Context, id int64) (servers.Players, error)
+	Moderate(ctx context.Context, id int64, input servers.ModerationInput) error
 }
 
 type serverRequest struct {
@@ -244,8 +246,10 @@ func statusForServerError(code string) int {
 	case "invalid_name", "invalid_type", "invalid_version", "invalid_ports",
 		"invalid_limits", "invalid_env", "reserved_env", "eula_required",
 		"name_confirmation_mismatch", "config_required", "invalid_request",
-		"invalid_command":
+		"invalid_command", "invalid_moderation":
 		return http.StatusBadRequest
+	case "player_unknown":
+		return http.StatusUnprocessableEntity
 	case "not_found", "container_not_found", "operation_not_found":
 		return http.StatusNotFound
 	case "name_taken", "port_in_use", "server_running", "server_not_running",
