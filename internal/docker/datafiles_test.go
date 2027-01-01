@@ -54,6 +54,8 @@ func TestReadServerFileReturnsTarEntryContent(t *testing.T) {
 		switch {
 		case r.Method == http.MethodGet && path == "/containers/mc-panel-7/json":
 			writeInspect(w, 7, container.StateExited, []string{"UID=1001"})
+		case r.Method == http.MethodHead && path == "/containers/container-7/archive":
+			statResponse(w, r, nil)
 		case r.Method == http.MethodGet && path == "/containers/container-7/archive":
 			mu.Lock()
 			gotPath = r.URL.Query().Get("path")
@@ -90,6 +92,10 @@ func TestReadServerFileMissingReturnsNotFound(t *testing.T) {
 		switch path := apiPath(r.URL.Path); {
 		case r.Method == http.MethodGet && path == "/containers/mc-panel-7/json":
 			writeInspect(w, 7, container.StateExited, []string{"UID=1001"})
+		case r.Method == http.MethodHead && path == "/containers/container-7/archive":
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"message":"path does not exist"}`))
 		case r.Method == http.MethodGet && path == "/containers/container-7/archive":
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusNotFound)
@@ -140,6 +146,8 @@ func TestWriteServerFileUploadsTarWithContainerUID(t *testing.T) {
 		switch {
 		case r.Method == http.MethodGet && path == "/containers/mc-panel-7/json":
 			writeInspect(w, 7, container.StateExited, []string{"UID=1001"})
+		case r.Method == http.MethodHead && path == "/containers/container-7/archive":
+			statResponse(w, r, nil)
 		case r.Method == http.MethodPut && path == "/containers/container-7/archive":
 			data, err := io.ReadAll(r.Body)
 			if err != nil {
