@@ -19,6 +19,32 @@ interface EnvRow {
 }
 
 const serverTypes = ['VANILLA', 'PAPER', 'FABRIC', 'FORGE', 'NEOFORGE', 'QUILT']
+// Presets for the version picker only; any typed version is accepted too.
+const minecraftVersions = [
+  'LATEST',
+  '1.21.8',
+  '1.21.7',
+  '1.21.6',
+  '1.21.5',
+  '1.21.4',
+  '1.21.3',
+  '1.21.2',
+  '1.21.1',
+  '1.21',
+  '1.20.6',
+  '1.20.5',
+  '1.20.4',
+  '1.20.3',
+  '1.20.2',
+  '1.20.1',
+  '1.20',
+  '1.19.4',
+  '1.19.3',
+  '1.19.2',
+  '1.18.2',
+  '1.17.1',
+  '1.16.5',
+]
 const MIB = 1024 * 1024
 const GIB = 1024 * MIB
 
@@ -44,6 +70,9 @@ const errorCode = ref<string | null>(null)
 const name = ref('')
 const serverType = ref('PAPER')
 const version = ref('LATEST')
+// v-combobox only commits free text on Enter; the search text is what the
+// user actually typed or picked, so the form submits this value.
+const versionSearch = ref('LATEST')
 const eulaAccepted = ref(false)
 const hostPort = ref('25565')
 const cpuLimit = ref('')
@@ -106,7 +135,7 @@ function buildInput(): ServerInput | null {
   return {
     name: name.value.trim(),
     type: serverType.value,
-    version: version.value.trim(),
+    version: versionSearch.value.trim(),
     eulaAccepted: true,
     ports: [{ containerPort: 25565, protocol: 'tcp', hostPort: port }],
     cpuLimitCores: cpu,
@@ -125,6 +154,7 @@ async function loadServer(): Promise<void> {
     name.value = server.name
     serverType.value = server.type
     version.value = server.version
+    versionSearch.value = server.version
     eulaAccepted.value = true
     const primary = server.ports.find(
       (port) => port.containerPort === 25565 && port.protocol === 'tcp',
@@ -218,9 +248,11 @@ onUnmounted(() => {
             :label="t('servers.type')"
             density="comfortable"
           />
-          <v-text-field
+          <v-combobox
             v-model="version"
             name="version"
+            @update:search="versionSearch = $event ?? ''"
+            :items="minecraftVersions"
             :label="t('servers.version')"
             :hint="t('servers.versionHint')"
             persistent-hint
