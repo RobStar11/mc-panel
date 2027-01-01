@@ -696,11 +696,11 @@ func TestCreateValidationAndCapacityFailuresCreateNothing(t *testing.T) {
 		fake := newFakeDocker()
 		fake.hostInfo = docker.HostInfo{MemoryTotalBytes: 1 << 30}
 		fake.setManaged(docker.ManagedContainer{
-			ServerID: 99, State: "running", MemoryLimitBytes: 500 << 20,
+			ServerID: 99, State: "running", MemoryLimitBytes: 600 << 20,
 		})
 		svc := NewService(ctx, store, fake, nil, nil)
 		input := validInput()
-		memory := int64(500 << 20)
+		memory := int64(600 << 20)
 		input.CPULimitCores = nil
 		input.MemoryLimitBytes = &memory
 		if _, err := svc.Create(ctx, input); !errors.Is(err, ErrInsufficientCapacity) {
