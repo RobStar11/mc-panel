@@ -65,6 +65,14 @@ func TestValidateInputRejectsInvalidValues(t *testing.T) {
 		}, want: ErrInvalidPorts},
 		{name: "zero cpu", edit: func(in *Input) { in.CPULimitCores = &zero }, want: ErrInvalidLimits},
 		{name: "negative memory", edit: func(in *Input) { in.MemoryLimitBytes = &negative }, want: ErrInvalidLimits},
+		{name: "memory below docker minimum", edit: func(in *Input) {
+			small := int64(5 << 20)
+			in.MemoryLimitBytes = &small
+		}, want: ErrInvalidLimits},
+		{name: "memory below 512MiB panel minimum", edit: func(in *Input) {
+			small := int64(256 << 20)
+			in.MemoryLimitBytes = &small
+		}, want: ErrInvalidLimits},
 		{name: "negative storage", edit: func(in *Input) { in.StorageLimitBytes = &negative }, want: ErrInvalidLimits},
 		{name: "reserved env", edit: func(in *Input) { in.Env = map[string]string{"type": "VANILLA"} }, want: ErrReservedEnv},
 		{name: "reserved console env", edit: func(in *Input) {

@@ -9,6 +9,11 @@ import (
 	"unicode/utf8"
 )
 
+// minMemoryLimitBytes rejects memory limits the Docker daemon refuses
+// (below 6 MiB) or that cannot plausibly run a Java server, instead of
+// letting container creation fail with an opaque docker_error.
+const minMemoryLimitBytes = 512 << 20
+
 var allowedTypes = map[string]struct{}{
 	"VANILLA":  {},
 	"PAPER":    {},
@@ -155,7 +160,7 @@ func validateLimits(cpu *float64, memoryBytes, storageBytes *int64) error {
 			return ErrInvalidLimits
 		}
 	}
-	if memoryBytes != nil && *memoryBytes <= 0 {
+	if memoryBytes != nil && (*memoryBytes <= 0 || *memoryBytes < minMemoryLimitBytes) {
 		return ErrInvalidLimits
 	}
 	if storageBytes != nil && *storageBytes <= 0 {
