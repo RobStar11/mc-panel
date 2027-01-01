@@ -1,4 +1,4 @@
-import { apiDelete, apiGet, apiPost, apiPut } from './client'
+import { ApiError, apiDelete, apiGet, apiPost, apiPut } from './client'
 
 export interface ServerPort {
   containerPort: number
@@ -130,6 +130,83 @@ export function moderatePlayer(
   csrfToken: string | null,
 ): Promise<void> {
   return apiPost<void>(`/api/v1/servers/${id}/moderation`, input, { csrfToken })
+}
+
+export interface ServerFileEntry {
+  path: string
+  name: string
+  dir: boolean
+  size: number
+  symlink: boolean
+}
+
+export interface ServerFileListing {
+  path: string
+  entries: ServerFileEntry[]
+  truncated: boolean
+}
+
+export interface ServerTextFile {
+  path: string
+  content: string
+  sha256: string
+  size: number
+}
+
+export function listServerFiles(id: number, path: string): Promise<ServerFileListing> {
+  const query = new URLSearchParams({ path })
+  return apiGet<ServerFileListing>(`/api/v1/servers/${id}/files?${query.toString()}`)
+}
+
+export function readServerTextFile(id: number, path: string): Promise<ServerTextFile> {
+  const query = new URLSearchParams({ path })
+  return apiGet<ServerTextFile>(`/api/v1/servers/${id}/files/content?${query.toString()}`)
+}
+
+export function writeServerTextFile(
+  id: number,
+  input: { path: string; content: string; sha256: string },
+  csrfToken: string | null,
+): Promise<void> {
+  return apiPut<void>(`/api/v1/servers/${id}/files/content`, input, { csrfToken })
+}
+
+export function serverFileDownloadUrl(id: number, path: string): string {
+  const query = new URLSearchParams({ path })
+  return `/api/v1/servers/${id}/files/download?${query.toString()}`
+}
+
+export async function uploadServerFile(
+  id: number,
+  dirPath: string,
+  file: File,
+  csrfToken: string | null,
+): Promise<void> {
+  const form = new FormData()
+  form.append('path', dirPath)
+  form.append('file', file)
+  const headers: Record<string, string> = {}
+  if (csrfToken) {
+    headers['X-CSRF-Token'] = csrfToken
+  }
+  let response: Response
+  try {
+    response = await fetch(`/api/v1/servers/${id}/files/upload`, { method: 'POST', headers, body: form })
+  } catch {
+    throw new ApiError(0, 'network_error')
+  }
+  if (!response.ok) {
+    let code = 'http_error'
+    try {
+      const body = (await response.json()) as { error?: unknown }
+      if (typeof body.error === 'string' && body.error !== '') {
+        code = body.error
+      }
+    } catch {
+      // Keep the generic code when the body is not JSON.
+    }
+    throw new ApiError(response.status, code)
+  }
 }
 
 export function getOperation(id: number): Promise<Operation> {

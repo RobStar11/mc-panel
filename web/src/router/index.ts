@@ -4,6 +4,7 @@ import OverviewView from '../views/OverviewView.vue'
 import ServerFormView from '../views/ServerFormView.vue'
 import ConsoleView from '../views/ConsoleView.vue'
 import PlayersView from '../views/PlayersView.vue'
+import FilesView from '../views/FilesView.vue'
 import { useAuthStore } from '../stores/auth'
 
 const router = createRouter({
@@ -42,6 +43,12 @@ const router = createRouter({
       path: '/servers/:id/players',
       name: 'server-players',
       component: PlayersView,
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/servers/:id/files',
+      name: 'server-files',
+      component: FilesView,
       meta: { requiresAuth: true },
     },
   ],
