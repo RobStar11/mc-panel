@@ -33,6 +33,9 @@ type Docker interface {
 	SendServerCommand(ctx context.Context, serverID int64, command string) error
 	ReadServerFile(ctx context.Context, serverID int64, path string) ([]byte, error)
 	WriteServerFile(ctx context.Context, serverID int64, path string, content []byte) error
+	ListServerDir(ctx context.Context, serverID int64, relPath string) (docker.ServerDirListing, error)
+	ReadServerFileAt(ctx context.Context, serverID int64, relPath string, maxBytes int64) ([]byte, error)
+	WriteServerFileAt(ctx context.Context, serverID int64, relPath string, content []byte, maxBytes int64) error
 }
 
 // Refresher asks the dashboard monitor to reconcile after a mutation.

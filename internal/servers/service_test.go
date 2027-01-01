@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"reflect"
 	"sort"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -56,6 +57,10 @@ type fakeDocker struct {
 
 	files        map[int64]map[string][]byte
 	writtenFiles []string
+
+	nestedFiles   map[int64]map[string][]byte
+	symlinkPaths  map[int64]map[string]bool
+	writtenNested []string
 }
 
 type fakeLogStream struct {
@@ -69,9 +74,11 @@ func (f *fakeLogStream) Close() error                 { return nil }
 
 func newFakeDocker() *fakeDocker {
 	return &fakeDocker{
-		containers: make(map[int64]docker.ServerContainer),
-		volumes:    make(map[int64]bool),
-		files:      make(map[int64]map[string][]byte),
+		containers:   make(map[int64]docker.ServerContainer),
+		volumes:      make(map[int64]bool),
+		files:        make(map[int64]map[string][]byte),
+		nestedFiles:  make(map[int64]map[string][]byte),
+		symlinkPaths: make(map[int64]map[string]bool),
 		hostInfo: docker.HostInfo{
 			CPUCount:         4,
 			MemoryTotalBytes: 8 << 30,
@@ -328,6 +335,121 @@ func (f *fakeDocker) snapshotFile(serverID int64, path string) []byte {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return append([]byte(nil), f.files[serverID][path]...)
+}
+
+func (f *fakeDocker) hasSymlinkPrefix(serverID int64, rel string) bool {
+	for link := range f.symlinkPaths[serverID] {
+		if rel == link || strings.HasPrefix(rel, link+"/") {
+			return true
+		}
+	}
+	return false
+}
+
+func (f *fakeDocker) ListServerDir(ctx context.Context, serverID int64, relPath string) (docker.ServerDirListing, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.record(fmt.Sprintf("list_dir:%d:%s", serverID, relPath))
+	listing := docker.ServerDirListing{Path: relPath, Entries: []docker.ServerFileEntry{}}
+	prefix := ""
+	if relPath != "" {
+		prefix = relPath + "/"
+	}
+	children := make(map[string]docker.ServerFileEntry)
+	consider := func(full string, size int64, symlink bool) {
+		if prefix != "" && !strings.HasPrefix(full, prefix) {
+			return
+		}
+		rest := strings.TrimPrefix(full, prefix)
+		if rest == "" {
+			return
+		}
+		name := rest
+		isDir := false
+		if i := strings.Index(rest, "/"); i >= 0 {
+			name = rest[:i]
+			isDir = true
+		}
+		childPath := name
+		if prefix != "" {
+			childPath = prefix + name
+		}
+		if existing, ok := children[childPath]; ok && existing.Dir && !isDir {
+			return
+		}
+		children[childPath] = docker.ServerFileEntry{
+			Path: childPath, Name: name, Dir: isDir,
+			Size: size, Symlink: symlink && !isDir,
+		}
+	}
+	for path, content := range f.nestedFiles[serverID] {
+		consider(path, int64(len(content)), false)
+	}
+	for path := range f.symlinkPaths[serverID] {
+		consider(path, 0, true)
+	}
+	found := relPath == ""
+	for _, entry := range children {
+		listing.Entries = append(listing.Entries, entry)
+		found = true
+	}
+	if !found {
+		return listing, docker.ErrServerFileNotFound
+	}
+	return listing, nil
+}
+
+func (f *fakeDocker) ReadServerFileAt(ctx context.Context, serverID int64, relPath string, maxBytes int64) ([]byte, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.record(fmt.Sprintf("read_file_at:%d:%s", serverID, relPath))
+	if f.hasSymlinkPrefix(serverID, relPath) {
+		return nil, docker.ErrServerSymlink
+	}
+	content, ok := f.nestedFiles[serverID][relPath]
+	if !ok {
+		return nil, docker.ErrServerFileNotFound
+	}
+	if int64(len(content)) > maxBytes {
+		return nil, docker.ErrServerFileTooLarge
+	}
+	return append([]byte(nil), content...), nil
+}
+
+func (f *fakeDocker) WriteServerFileAt(ctx context.Context, serverID int64, relPath string, content []byte, maxBytes int64) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.record(fmt.Sprintf("write_file_at:%d:%s", serverID, relPath))
+	if f.hasSymlinkPrefix(serverID, relPath) {
+		return docker.ErrServerSymlink
+	}
+	if int64(len(content)) > maxBytes {
+		return docker.ErrServerFileTooLarge
+	}
+	if f.nestedFiles[serverID] == nil {
+		f.nestedFiles[serverID] = make(map[string][]byte)
+	}
+	f.nestedFiles[serverID][relPath] = append([]byte(nil), content...)
+	f.writtenNested = append(f.writtenNested, relPath)
+	return nil
+}
+
+func (f *fakeDocker) seedNestedFile(serverID int64, rel string, content []byte) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.nestedFiles[serverID] == nil {
+		f.nestedFiles[serverID] = make(map[string][]byte)
+	}
+	f.nestedFiles[serverID][rel] = append([]byte(nil), content...)
+}
+
+func (f *fakeDocker) seedSymlink(serverID int64, rel string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.symlinkPaths[serverID] == nil {
+		f.symlinkPaths[serverID] = make(map[string]bool)
+	}
+	f.symlinkPaths[serverID][rel] = true
 }
 
 func (f *fakeDocker) snapshotCalls() []string {
