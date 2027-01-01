@@ -4,29 +4,39 @@ import (
 	"archive/tar"
 	"bytes"
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"os"
 	"path"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/containerd/errdefs"
+	"github.com/moby/moby/api/pkg/stdcopy"
+	"github.com/moby/moby/api/types/container"
 	"github.com/moby/moby/client"
 )
 
-// Listing caps: the copy tar of a directory is recursive, so scanning stops
-// (with a truncated flag) once the entry or skipped-bytes budget is spent
-// instead of streaming a whole world volume through the panel.
+// Listing caps: a directory listing runs `find -maxdepth 1` in a throwaway
+// read-only helper container over the server volume, so the panel only ever
+// receives one directory level of metadata. Output stays bounded anyway.
 const (
-	MaxListingEntries      = 1000
-	MaxListingSkippedBytes = 16 << 20
+	MaxListingEntries     = 1000
+	MaxListingOutputBytes = 4 << 20
+	listingTimeout        = 30 * time.Second
 )
 
 // ErrServerSymlink is returned when any component of a server file path is a
 // symbolic link. Links are never followed: the Docker copy API would happily
 // traverse them out of /data.
 var ErrServerSymlink = errors.New("server file path contains a symlink")
+
+// ErrDockerOperation marks a failed Docker engine operation without details.
+var ErrDockerOperation = errors.New("docker operation failed")
 
 var errStatNotFound = errors.New("stat path not found")
 
@@ -48,8 +58,10 @@ type ServerDirListing struct {
 }
 
 // ListServerDir lists one directory level under /data (empty relPath lists
-// the root). Entries keep tar order; nested entries are skipped against the
-// scan caps and reported through Truncated.
+// the root) without starting the server: a throwaway helper container from
+// the server image mounts the data volume read-only and runs
+// `find -maxdepth 1`. The copy tar of a directory is recursive and would
+// stream whole subtrees (libraries, world) to list a single level.
 func (c *Client) ListServerDir(ctx context.Context, serverID int64, relPath string) (ServerDirListing, error) {
 	listing := ServerDirListing{Entries: []ServerFileEntry{}}
 	relClean, err := cleanRelPath(relPath, true)
@@ -61,78 +73,112 @@ func (c *Client) ListServerDir(ctx context.Context, serverID int64, relPath stri
 	if err != nil {
 		return listing, err
 	}
+	if inspect.Config == nil || inspect.Config.Image == "" {
+		return listing, fmt.Errorf("%w: server container has no image", ErrDockerOperation)
+	}
 	if err := c.statGuard(ctx, inspect.ID, relClean); err != nil {
 		return listing, err
 	}
 
-	sourcePath := "/data"
+	target := "/data"
 	if relClean != "" {
-		sourcePath += "/" + relClean
+		target += "/" + relClean
 	}
-	result, err := c.api.CopyFromContainer(ctx, inspect.ID, client.CopyFromContainerOptions{SourcePath: sourcePath})
-	if err != nil {
-		if isServerFileNotFound(err) {
-			return listing, ErrServerFileNotFound
-		}
+	runCtx, cancel := context.WithTimeout(ctx, listingTimeout)
+	defer cancel()
+
+	var randomBytes [4]byte
+	if _, err := rand.Read(randomBytes[:]); err != nil {
 		return listing, fmt.Errorf("list server directory for server %d: %w", serverID, err)
 	}
-	defer result.Content.Close()
+	helperName := fmt.Sprintf("mc-panel-list-%d-%s", serverID, hex.EncodeToString(randomBytes[:]))
+	created, err := c.api.ContainerCreate(runCtx, client.ContainerCreateOptions{
+		Name: helperName,
+		Config: &container.Config{
+			Image:      inspect.Config.Image,
+			Entrypoint: []string{"find"},
+			Cmd:        []string{target, "-maxdepth", "1", "-printf", "%y\t%s\t%p\\0"},
+		},
+		HostConfig: &container.HostConfig{
+			Binds:       []string{ServerVolumeName(serverID) + ":" + MinecraftDataTarget + ":ro"},
+			AutoRemove:  true,
+			NetworkMode: "none",
+		},
+	})
+	if err != nil {
+		return listing, fmt.Errorf("create listing helper for server %d: %w", serverID, err)
+	}
+	defer func() {
+		removeCtx, removeCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer removeCancel()
+		_, _ = c.api.ContainerRemove(removeCtx, created.ID, client.ContainerRemoveOptions{Force: true})
+	}()
 
-	srcBase := path.Base(sourcePath)
-	tarReader := tar.NewReader(result.Content)
-	scanned := 0
-	var skippedBytes int64
-	for {
-		header, err := tarReader.Next()
-		if errors.Is(err, io.EOF) {
-			break
+	if _, err := c.api.ContainerStart(runCtx, created.ID, client.ContainerStartOptions{}); err != nil {
+		return listing, fmt.Errorf("start listing helper for server %d: %w", serverID, err)
+	}
+	logs, err := c.api.ContainerLogs(runCtx, created.ID, client.ContainerLogsOptions{
+		ShowStdout: true,
+		ShowStderr: true,
+		Follow:     true,
+	})
+	if err != nil {
+		return listing, fmt.Errorf("read listing helper logs for server %d: %w", serverID, err)
+	}
+	var stdout, stderr bytes.Buffer
+	_, _ = stdcopy.StdCopy(&stdout, &stderr, io.LimitReader(logs, MaxListingOutputBytes+1))
+	_ = logs.Close()
+
+	wait := c.api.ContainerWait(runCtx, created.ID, client.ContainerWaitOptions{Condition: container.WaitConditionNotRunning})
+	select {
+	case result := <-wait.Result:
+		if result.StatusCode != 0 {
+			if isServerFileNotFound(errors.New(stderr.String())) {
+				return listing, ErrServerFileNotFound
+			}
+			return listing, fmt.Errorf("%w: listing helper exited with code %d", ErrDockerOperation, result.StatusCode)
 		}
-		if err != nil {
-			return listing, fmt.Errorf("read server directory archive for server %d: %w", serverID, err)
+	case waitErr := <-wait.Error:
+		if waitErr != nil {
+			return listing, fmt.Errorf("wait listing helper for server %d: %w", serverID, waitErr)
 		}
-		scanned++
-		if scanned > MaxListingEntries {
+	case <-runCtx.Done():
+		return listing, runCtx.Err()
+	}
+
+	if stdout.Len() > MaxListingOutputBytes {
+		listing.Truncated = true
+	}
+	for _, record := range strings.Split(stdout.String(), "\x00") {
+		if record == "" {
+			continue
+		}
+		fields := strings.SplitN(record, "\t", 3)
+		if len(fields) != 3 {
+			continue
+		}
+		if fields[2] == target {
+			// The target directory itself.
+			continue
+		}
+		entryPath := strings.TrimPrefix(fields[2], "/data/")
+		if entryPath == fields[2] || entryPath == "" {
+			continue
+		}
+		if len(listing.Entries) >= MaxListingEntries {
 			listing.Truncated = true
 			break
 		}
-		relToSource := tarRelToSource(header.Name, srcBase)
-		if relToSource == "" {
-			continue
-		}
-		if strings.Contains(relToSource, "/") {
-			skippedBytes += header.Size
-			if skippedBytes > MaxListingSkippedBytes {
-				listing.Truncated = true
-				break
-			}
-			continue
-		}
-		entryPath := relToSource
-		if relClean != "" {
-			entryPath = relClean + "/" + relToSource
-		}
+		size, _ := strconv.ParseInt(fields[1], 10, 64)
 		listing.Entries = append(listing.Entries, ServerFileEntry{
 			Path:    entryPath,
-			Name:    relToSource,
-			Dir:     header.Typeflag == tar.TypeDir,
-			Size:    header.Size,
-			Symlink: header.Typeflag == tar.TypeSymlink || header.Typeflag == tar.TypeLink,
+			Name:    path.Base(entryPath),
+			Dir:     fields[0] == "d",
+			Size:    size,
+			Symlink: fields[0] == "l",
 		})
 	}
 	return listing, nil
-}
-
-// tarRelToSource converts a tar entry name to its path relative to the copied
-// source directory, tolerating both "base/child" and bare "child" names.
-func tarRelToSource(name, srcBase string) string {
-	name = strings.TrimSuffix(strings.TrimPrefix(name, "./"), "/")
-	if name == srcBase {
-		return ""
-	}
-	if strings.HasPrefix(name, srcBase+"/") {
-		return name[len(srcBase)+1:]
-	}
-	return name
 }
 
 // ReadServerFileAt reads one regular file at a /data-relative path, capped

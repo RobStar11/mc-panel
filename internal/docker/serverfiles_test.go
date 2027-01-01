@@ -62,9 +62,9 @@ func buildTar(t *testing.T, entries []tarEntrySpec) []byte {
 	return buf.Bytes()
 }
 
-// statHandler answers HEAD archive stat requests: paths in links map
+// statResponse answers HEAD archive stat requests: paths in links map
 // (full /data/... path) to a symlink target; everything else is a regular
-// file or directory with mode from isDir prefixes.
+// file or directory.
 func statResponse(w http.ResponseWriter, r *http.Request, links map[string]string) {
 	p := r.URL.Query().Get("path")
 	if target, ok := links[p]; ok {
@@ -78,16 +78,16 @@ func statResponse(w http.ResponseWriter, r *http.Request, links map[string]strin
 	writeStatFull(w, p[strings.LastIndex(p, "/")+1:], 0, mode, "")
 }
 
-func TestListServerDirRootCollectsTopLevelOnly(t *testing.T) {
-	payload := buildTar(t, []tarEntrySpec{
-		{name: "data/", typeFlag: tar.TypeDir, mode: 0o755},
-		{name: "data/server.properties", body: []byte("x")},
-		{name: "data/evil-link", typeFlag: tar.TypeSymlink, linkname: "/etc/passwd"},
-		{name: "data/logs/", typeFlag: tar.TypeDir, mode: 0o755},
-		{name: "data/logs/latest.log", body: []byte("log")},
-		{name: "data/whitelist.json", body: []byte("[]")},
-	})
-	client := newFakeClient(t, func(w http.ResponseWriter, r *http.Request) {
+type listFakeCapture struct {
+	createBody container.CreateRequest
+	stdout     string
+	stderr     string
+	exitCode   int64
+}
+
+func newListFakeClient(t *testing.T, capture *listFakeCapture) *Client {
+	t.Helper()
+	return newFakeClient(t, func(w http.ResponseWriter, r *http.Request) {
 		if strings.HasSuffix(r.URL.Path, "/_ping") {
 			writePing(w)
 			return
@@ -98,17 +98,42 @@ func TestListServerDirRootCollectsTopLevelOnly(t *testing.T) {
 			writeInspect(w, 7, container.StateExited, []string{"UID=1001"})
 		case r.Method == http.MethodHead && path == "/containers/container-7/archive":
 			statResponse(w, r, nil)
-		case r.Method == http.MethodGet && path == "/containers/container-7/archive":
-			if got := r.URL.Query().Get("path"); got != "/data" {
-				t.Errorf("archive path = %q, want /data", got)
+		case r.Method == http.MethodPost && path == "/containers/create":
+			if err := json.NewDecoder(r.Body).Decode(&capture.createBody); err != nil {
+				t.Errorf("decode helper create: %v", err)
 			}
-			writeArchiveStatHeader(t, w, "data", len(payload))
-			_, _ = w.Write(payload)
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte(`{"Id":"helper-1","Warnings":[]}`))
+		case r.Method == http.MethodPost && path == "/containers/helper-1/start":
+			w.WriteHeader(http.StatusNoContent)
+		case r.Method == http.MethodGet && path == "/containers/helper-1/logs":
+			w.Header().Set("Content-Type", "application/vnd.docker.raw-stream")
+			if capture.stdout != "" {
+				writeLogFrame(w, 1, capture.stdout)
+			}
+			if capture.stderr != "" {
+				writeLogFrame(w, 2, capture.stderr)
+			}
+		case r.Method == http.MethodPost && path == "/containers/helper-1/wait":
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(container.WaitResponse{StatusCode: capture.exitCode})
+		case r.Method == http.MethodDelete && path == "/containers/helper-1":
+			w.WriteHeader(http.StatusNoContent)
 		default:
 			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
 			w.WriteHeader(http.StatusNotFound)
 		}
 	})
+}
+
+func TestListServerDirRootCollectsTopLevelOnly(t *testing.T) {
+	capture := &listFakeCapture{stdout: "d\t4096\t/data\x00" +
+		"f\t68\t/data/server.properties\x00" +
+		"l\t0\t/data/evil-link\x00" +
+		"d\t4096\t/data/logs\x00" +
+		"f\t2\t/data/whitelist.json\x00"}
+	client := newListFakeClient(t, capture)
 
 	listing, err := client.ListServerDir(context.Background(), 7, "")
 	if err != nil {
@@ -126,42 +151,40 @@ func TestListServerDirRootCollectsTopLevelOnly(t *testing.T) {
 		if e.Path == "logs" && !e.Dir {
 			t.Errorf("logs entry = %+v, want dir", e)
 		}
+		if e.Path == "server.properties" && e.Size != 68 {
+			t.Errorf("server.properties entry = %+v, want size 68", e)
+		}
 	}
 	want := []string{"server.properties", "evil-link", "logs", "whitelist.json"}
 	if strings.Join(names, ",") != strings.Join(want, ",") {
 		t.Errorf("entries = %v, want %v", names, want)
 	}
+
+	// Helper container must be read-only, networkless, and auto-removed.
+	if capture.createBody.Config == nil || capture.createBody.Config.Image != "itzg/minecraft-server:latest" {
+		t.Errorf("helper config = %+v, want server image", capture.createBody.Config)
+	}
+	if got := strings.Join(capture.createBody.Config.Entrypoint, " "); got != "find" {
+		t.Errorf("helper entrypoint = %q, want find", got)
+	}
+	cmd := strings.Join(capture.createBody.Config.Cmd, " ")
+	if !strings.Contains(cmd, "-maxdepth 1") || !strings.Contains(cmd, "/data") {
+		t.Errorf("helper cmd = %q, want find /data -maxdepth 1 ...", cmd)
+	}
+	host := capture.createBody.HostConfig
+	if host == nil || !host.AutoRemove || string(host.NetworkMode) != "none" {
+		t.Errorf("helper host config = %+v, want autoRemove + network none", host)
+	}
+	if host != nil && (len(host.Binds) != 1 || host.Binds[0] != "mc-panel-data-7:/data:ro") {
+		t.Errorf("helper binds = %v, want read-only server volume", host.Binds)
+	}
 }
 
 func TestListServerDirSubdir(t *testing.T) {
-	payload := buildTar(t, []tarEntrySpec{
-		{name: "logs/", typeFlag: tar.TypeDir, mode: 0o755},
-		{name: "logs/latest.log", body: []byte("log")},
-		{name: "logs/old/", typeFlag: tar.TypeDir, mode: 0o755},
-		{name: "logs/old/x.log", body: []byte("x")},
-	})
-	client := newFakeClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasSuffix(r.URL.Path, "/_ping") {
-			writePing(w)
-			return
-		}
-		path := apiPath(r.URL.Path)
-		switch {
-		case r.Method == http.MethodGet && path == "/containers/mc-panel-7/json":
-			writeInspect(w, 7, container.StateExited, []string{"UID=1001"})
-		case r.Method == http.MethodHead && path == "/containers/container-7/archive":
-			statResponse(w, r, nil)
-		case r.Method == http.MethodGet && path == "/containers/container-7/archive":
-			if got := r.URL.Query().Get("path"); got != "/data/logs" {
-				t.Errorf("archive path = %q, want /data/logs", got)
-			}
-			writeArchiveStatHeader(t, w, "logs", len(payload))
-			_, _ = w.Write(payload)
-		default:
-			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
-			w.WriteHeader(http.StatusNotFound)
-		}
-	})
+	capture := &listFakeCapture{stdout: "d\t4096\t/data/logs\x00" +
+		"f\t3\t/data/logs/latest.log\x00" +
+		"d\t4096\t/data/logs/old\x00"}
+	client := newListFakeClient(t, capture)
 
 	listing, err := client.ListServerDir(context.Background(), 7, "logs")
 	if err != nil {
@@ -170,35 +193,19 @@ func TestListServerDirSubdir(t *testing.T) {
 	if len(listing.Entries) != 2 || listing.Entries[0].Path != "logs/latest.log" || listing.Entries[1].Path != "logs/old" {
 		t.Errorf("entries = %+v, want logs/latest.log and logs/old", listing.Entries)
 	}
+	if got := strings.Join(capture.createBody.Config.Cmd, " "); !strings.Contains(got, "/data/logs") {
+		t.Errorf("helper cmd = %q, want target /data/logs", got)
+	}
 }
 
 func TestListServerDirTruncatesOnEntryCap(t *testing.T) {
-	var specs []tarEntrySpec
-	specs = append(specs, tarEntrySpec{name: "data/", typeFlag: tar.TypeDir, mode: 0o755})
+	var out strings.Builder
+	out.WriteString("d\t4096\t/data\x00")
 	for i := 0; i < MaxListingEntries+10; i++ {
-		specs = append(specs, tarEntrySpec{name: fmt.Sprintf("data/sub/f%04d.txt", i), body: []byte("x")})
+		fmt.Fprintf(&out, "f\t1\t/data/f%04d.txt\x00", i)
 	}
-	specs = append(specs, tarEntrySpec{name: "data/zzz-last.txt", body: []byte("x")})
-	payload := buildTar(t, specs)
-
-	client := newFakeClient(t, func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasSuffix(r.URL.Path, "/_ping") {
-			writePing(w)
-			return
-		}
-		switch path := apiPath(r.URL.Path); {
-		case r.Method == http.MethodGet && path == "/containers/mc-panel-7/json":
-			writeInspect(w, 7, container.StateExited, []string{"UID=1001"})
-		case r.Method == http.MethodHead && path == "/containers/container-7/archive":
-			statResponse(w, r, nil)
-		case r.Method == http.MethodGet && path == "/containers/container-7/archive":
-			writeArchiveStatHeader(t, w, "data", len(payload))
-			_, _ = w.Write(payload)
-		default:
-			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
-			w.WriteHeader(http.StatusNotFound)
-		}
-	})
+	capture := &listFakeCapture{stdout: out.String()}
+	client := newListFakeClient(t, capture)
 
 	listing, err := client.ListServerDir(context.Background(), 7, "")
 	if err != nil {
@@ -207,10 +214,21 @@ func TestListServerDirTruncatesOnEntryCap(t *testing.T) {
 	if !listing.Truncated {
 		t.Error("truncated = false, want true past entry cap")
 	}
-	for _, e := range listing.Entries {
-		if e.Path == "zzz-last.txt" {
-			t.Error("entries after cap were collected")
-		}
+	if len(listing.Entries) != MaxListingEntries {
+		t.Errorf("entries = %d, want %d", len(listing.Entries), MaxListingEntries)
+	}
+}
+
+func TestListServerDirMissingDirReturnsNotFound(t *testing.T) {
+	capture := &listFakeCapture{
+		stderr:   "find: '/data/nope': No such file or directory\n",
+		exitCode: 1,
+	}
+	client := newListFakeClient(t, capture)
+
+	_, err := client.ListServerDir(context.Background(), 7, "nope")
+	if !errors.Is(err, ErrServerFileNotFound) {
+		t.Fatalf("error = %v, want ErrServerFileNotFound", err)
 	}
 }
 
