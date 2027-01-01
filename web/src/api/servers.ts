@@ -105,6 +105,33 @@ export function sendConsoleCommand(
   return apiPost<void>(`/api/v1/servers/${id}/console`, { command }, { csrfToken })
 }
 
+export interface ServerPlayers {
+  running: boolean
+  online: string[]
+  whitelist: string[]
+  ops: string[]
+  bannedPlayers: string[]
+  bannedIps: string[]
+}
+
+export interface ModerationInput {
+  action: string
+  target: string
+  reason?: string
+}
+
+export function getServerPlayers(id: number): Promise<ServerPlayers> {
+  return apiGet<ServerPlayers>(`/api/v1/servers/${id}/players`)
+}
+
+export function moderatePlayer(
+  id: number,
+  input: ModerationInput,
+  csrfToken: string | null,
+): Promise<void> {
+  return apiPost<void>(`/api/v1/servers/${id}/moderation`, input, { csrfToken })
+}
+
 export function getOperation(id: number): Promise<Operation> {
   return apiGet<Operation>(`/api/v1/operations/${id}`)
 }

@@ -1,6 +1,6 @@
 # Architecture
 
-Current implementation through M4. Feature domains are added as milestones are implemented.
+Current implementation through M5. Feature domains are added as milestones are implemented.
 
 ## Repository layout
 
@@ -14,8 +14,8 @@ internal/app/        startup, dependency wiring, graceful shutdown
 internal/auth/       users, password hashing, and sessions
 internal/config/     flags and environment configuration
 internal/database/   connections and embedded migrations
-internal/docker/     Docker Engine client: containers, logs, and console exec
-internal/httpapi/    HTTP routes, auth middleware, health, dashboard, server, log stream, console, and operation endpoints, embedded frontend serving
+internal/docker/     Docker Engine client: containers, logs, console exec, and server data files
+internal/httpapi/    HTTP routes, auth middleware, health, dashboard, server, log stream, console, players, and operation endpoints, embedded frontend serving
 internal/monitor/    Docker reconciliation, host and volume metrics, capacity, and dashboard event fan-out
 internal/servers/    server definitions, validation, store, lifecycle service, and operation manager
 migrations/          SQL migrations per engine (sqlite, postgres)
@@ -88,6 +88,12 @@ The UI adds create/edit forms, dashboard lifecycle actions, a delete confirmatio
 `POST /api/v1/servers/{id}/console` is authenticated and CSRF-protected. It validates a trimmed single-line command of 1-1024 characters without control characters, requires a running container, and sends it through `docker exec` of `/usr/local/bin/mc-send-to-console` as one argv element with no shell, running as the container `UID` (default 1000). Containers set `CREATE_CONSOLE_IN_PIPE=true` so the image creates the console named pipe. Exec is detached, inspected with a 10-second timeout, and checked for exit code 0; missing pipe configuration or helper failure maps to `409 console_unavailable`. Command content is never written to panel logs or errors, while command output appears in server logs.
 
 The frontend adds a `/servers/:id/console` view linked from each dashboard server card. It streams logs with connection status, reconnect and retry, a server-side text filter, auto-scroll, and a local cap of about 1000 lines; the command input submits on Enter/Send and stays disabled unless the dashboard store reports the server as running. No new frontend dependencies or database migrations are required.
+
+## Players and moderation
+
+`GET /api/v1/servers/{id}/players` returns `{running, online, whitelist, ops, bannedPlayers, bannedIps}`. The four lists are read from the standard `/data` JSON files inside the container through the Docker copy API (`CopyFromContainer`, tar extraction, 1 MiB cap, fixed paths under `/data`) with the usual ownership checks; missing files read as empty lists. When the server is running, the online list comes from issuing the vanilla `list` console command and polling recent logs for the newest `players online:` line.
+
+`POST /api/v1/servers/{id}/moderation` applies one idempotent action (`kick`, `op`, `deop`, `whitelist_add`, `whitelist_remove`, `ban`, `pardon`, `ban_ip`, `pardon_ip`) with `{action, target, reason?}`. The action follows server state (decision D23): running servers receive the equivalent console command through the M4 exec transport; stopped servers get their `/data` JSON files rewritten, with player UUIDs resolved from `usercache.json` or PlayerDB and `white-list=true` ensured in `server.properties` on whitelist additions. Writes go through `CopyToContainer` as a tar entry owned by the container `UID`/`GID`. Validation (Minecraft username shape, `netip` parsing, single-line reason up to 200 characters) and the no-content-logging rule match the console endpoints. The frontend adds a `/servers/:id/players` view linked from each dashboard server card, with per-list remove/pardon/kick actions, add forms for players and IPs, a shared optional ban reason, and refresh after every action. No database migration or new frontend dependencies are required.
 
 ## Frontend
 

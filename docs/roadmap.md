@@ -36,7 +36,7 @@ Implementation milestones from the initial requirements. Each milestone closes w
 - Send console commands; decide the transport compatible with the unmodified image: RCON, `docker exec`, or stdin/attach.
 - Exit: live logs and commands work without shell injection or credential exposure.
 
-## M5 — Players and moderation
+## M5 — Players and moderation (done)
 
 - Manage online players, ops, whitelist, blacklist, and bans by username or IP.
 - Decide the source of truth and behavior while a server is stopped: server files versus console commands.

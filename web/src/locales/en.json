@@ -122,6 +122,36 @@
       "reconnecting": "Reconnecting..."
     }
   },
+  "players": {
+    "title": "Players and moderation",
+    "back": "Back to dashboard",
+    "running": "Running",
+    "stopped": "Stopped",
+    "refresh": "Refresh",
+    "loading": "Loading players…",
+    "hint": "Changes apply by console command while the server is running, or to the server data files while it is stopped.",
+    "online": "Online players",
+    "whitelist": "Whitelist",
+    "ops": "Operators",
+    "bannedPlayers": "Banned players",
+    "bannedIps": "Banned IPs",
+    "empty": "None",
+    "usernameLabel": "Player name",
+    "usernameHint": "Minecraft name, 3-16 characters (letters, numbers, underscore).",
+    "ipLabel": "IP address",
+    "reasonLabel": "Ban reason (optional)",
+    "actions": {
+      "kick": "Kick",
+      "op": "Op",
+      "removeOp": "Remove op",
+      "whitelistAdd": "Whitelist",
+      "whitelistRemove": "Remove",
+      "ban": "Ban",
+      "pardon": "Pardon",
+      "banIp": "Ban IP",
+      "removeBan": "Remove ban"
+    }
+  },
   "servers": {
     "createTitle": "Create server",
     "editTitle": "Edit server",
@@ -151,6 +181,7 @@
       "stop": "Stop",
       "restart": "Restart",
       "console": "Console",
+      "players": "Players",
       "edit": "Edit",
       "delete": "Delete"
     },
@@ -198,6 +229,8 @@
       "invalid_env": "Check the environment variable names and values.",
       "invalid_command": "Enter a single-line command of 1-1024 characters without control characters.",
       "console_unavailable": "The server console is unavailable. Restart the server and try again.",
+      "invalid_moderation": "Check the player name, IP address, or ban reason and try again.",
+      "player_unknown": "That player could not be found. Check the name and try again.",
       "reserved_env": "EULA, TYPE, VERSION, MEMORY, SERVER_PORT, and CREATE_CONSOLE_IN_PIPE are reserved.",
       "eula_required": "Accept the Minecraft EULA to continue.",
       "name_taken": "A server with that name already exists.",

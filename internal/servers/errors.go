@@ -53,6 +53,10 @@ func ErrorCode(err error) string {
 		return "invalid_command"
 	case errors.Is(err, ErrConsoleUnavailable):
 		return "console_unavailable"
+	case errors.Is(err, ErrInvalidModeration):
+		return "invalid_moderation"
+	case errors.Is(err, ErrPlayerUnknown):
+		return "player_unknown"
 	case errors.Is(err, ErrContainerNotFound), errors.Is(err, docker.ErrContainerNotFound):
 		return "container_not_found"
 	case errors.Is(err, docker.ErrNotOwned):

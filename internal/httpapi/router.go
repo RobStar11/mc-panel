@@ -70,6 +70,8 @@ func NewRouter(deps Deps) http.Handler {
 				r.Post("/servers/{id}/restart", serversAPI.restart)
 				r.Get("/servers/{id}/logs/stream", serversAPI.logs)
 				r.Post("/servers/{id}/console", serversAPI.console)
+				r.Get("/servers/{id}/players", serversAPI.players)
+				r.Post("/servers/{id}/moderation", serversAPI.moderation)
 				r.Get("/operations/{id}", serversAPI.operation)
 			})
 
