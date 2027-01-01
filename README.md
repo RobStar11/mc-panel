@@ -2,11 +2,11 @@
 
 Open-source web panel to manage Minecraft servers running on Docker with [`itzg/docker-minecraft-server`](https://github.com/itzg/docker-minecraft-server).
 
-Features include a live resource dashboard, server management (create, edit, delete, start, stop, restart with CPU/RAM limits and soft storage alerts), and live logs and console; planned features include backups, player and ban management, file editing, modpack/plugin management, and server import/export. Optional [`itzg/mc-router`](https://github.com/itzg/mc-router) and [`itzg/docker-mc-backup`](https://github.com/itzg/docker-mc-backup) integration is also planned. See [requirements](docs/requirements.md).
+Features include a live resource dashboard, server management (create, edit, delete, start, stop, restart with CPU/RAM limits and soft storage alerts), live logs and console, and player moderation; planned features include backups, file editing, modpack/plugin management, and server import/export. Optional [`itzg/mc-router`](https://github.com/itzg/mc-router) and [`itzg/docker-mc-backup`](https://github.com/itzg/docker-mc-backup) integration is also planned. See [requirements](docs/requirements.md).
 
 ## Status
 
-Milestone 0 scaffold, authentication, M2 Docker inventory plus live dashboard, M3 server management, and M4 logs and console: Go API with health endpoint, embedded SQLite/PostgreSQL migrations, Docker Engine check, managed-server reconciliation, host and per-server resource metrics, capacity accounting, server CRUD with stored definitions, container lifecycle operations, CPU/RAM limits, storage usage monitoring with alerts, SSE server log streaming with tail history and filters, a console command endpoint using `docker exec`, and a live Vue 3 dashboard and console view with English i18n. First-run admin setup, sessions, CSRF protection, rate limiting, and security headers are included. Multi-stage Dockerfile and Compose files are included. See [architecture](docs/architecture.md) and [decisions](docs/decisions.md).
+Milestone 0 scaffold, authentication, M2 Docker inventory plus live dashboard, M3 server management, M4 logs and console, and M5 players and moderation: Go API with health endpoint, embedded SQLite/PostgreSQL migrations, Docker Engine check, managed-server reconciliation, host and per-server resource metrics, capacity accounting, server CRUD with stored definitions, container lifecycle operations, CPU/RAM limits, storage usage monitoring with alerts, SSE server log streaming with tail history and filters, a console command endpoint using `docker exec`, player moderation endpoints, and a live Vue 3 dashboard, console view, and players view with English i18n. First-run admin setup, sessions, CSRF protection, rate limiting, and security headers are included. Multi-stage Dockerfile and Compose files are included. See [architecture](docs/architecture.md) and [decisions](docs/decisions.md).
 
 ## Requirements
 
@@ -72,6 +72,10 @@ CPU and memory limits are enforced against host capacity with a 10% growth margi
 Open a server's **Console** from the dashboard at `/servers/:id/console`. The log panel streams Docker logs over SSE, shows the last 200 lines by default, supports a case-insensitive server-side substring filter, caps the browser history at about 1000 lines, and reconnects after errors. The command input is enabled only while the server container is running; Enter or **Send** posts to `POST /api/v1/servers/{id}/console`.
 
 Console commands run through the unmodified image's `/usr/local/bin/mc-send-to-console` helper via `docker exec`, passed as a single argv argument with no shell, as the container `UID`. Managed containers set `CREATE_CONSOLE_IN_PIPE=true` (reserved against user environment variables) to enable the named pipe. RCON is not used. The panel never logs command content; command output appears in the server logs. Containers created before M4 recreate from their stored definition on the next start, preserving the data volume.
+
+### Players and moderation
+
+Open a server's **Players** from the dashboard at `/servers/:id/players`. The view shows online players (while running), the whitelist, operators, banned players, and banned IPs, with kick/remove/pardon actions per entry and forms to whitelist, op, ban, or ban an IP, with an optional ban reason. Actions follow the server state: while running they go through the server console, and while stopped they edit the server's data files directly (player names are resolved to UUIDs from the server's own cache or a profile lookup), so whitelist and bans can be prepared before the first start. All actions are idempotent.
 
 ### Run with Docker
 
