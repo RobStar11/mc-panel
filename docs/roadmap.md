@@ -42,7 +42,7 @@ Implementation milestones from the initial requirements. Each milestone closes w
 - Decide the source of truth and behavior while a server is stopped: server files versus console commands.
 - Exit: actions are idempotent, reflected on the server, and tested.
 
-## M6 — Server files
+## M6 — Server files (done)
 
 - Browse and edit text files inside the server data directory.
 - Enforce path safety: block traversal and symlinks escaping the root; enforce size limits.

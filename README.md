@@ -2,11 +2,11 @@
 
 Open-source web panel to manage Minecraft servers running on Docker with [`itzg/docker-minecraft-server`](https://github.com/itzg/docker-minecraft-server).
 
-Features include a live resource dashboard, server management (create, edit, delete, start, stop, restart with CPU/RAM limits and soft storage alerts), live logs and console, and player moderation; planned features include backups, file editing, modpack/plugin management, and server import/export. Optional [`itzg/mc-router`](https://github.com/itzg/mc-router) and [`itzg/docker-mc-backup`](https://github.com/itzg/docker-mc-backup) integration is also planned. See [requirements](docs/requirements.md).
+Features include a live resource dashboard, server management (create, edit, delete, start, stop, restart with CPU/RAM limits and soft storage alerts), live logs and console, player moderation, and server file browsing/editing with upload and download; planned features include backups, modpack/plugin management, and server import/export. Optional [`itzg/mc-router`](https://github.com/itzg/mc-router) and [`itzg/docker-mc-backup`](https://github.com/itzg/docker-mc-backup) integration is also planned. See [requirements](docs/requirements.md).
 
 ## Status
 
-Milestone 0 scaffold, authentication, M2 Docker inventory plus live dashboard, M3 server management, M4 logs and console, and M5 players and moderation: Go API with health endpoint, embedded SQLite/PostgreSQL migrations, Docker Engine check, managed-server reconciliation, host and per-server resource metrics, capacity accounting, server CRUD with stored definitions, container lifecycle operations, CPU/RAM limits, storage usage monitoring with alerts, SSE server log streaming with tail history and filters, a console command endpoint using `docker exec`, player moderation endpoints, and a live Vue 3 dashboard, console view, and players view with English i18n. First-run admin setup, sessions, CSRF protection, rate limiting, and security headers are included. Multi-stage Dockerfile and Compose files are included. See [architecture](docs/architecture.md) and [decisions](docs/decisions.md).
+Milestone 0 scaffold, authentication, M2 Docker inventory plus live dashboard, M3 server management, M4 logs and console, M5 players and moderation, and M6 server files: Go API with health endpoint, embedded SQLite/PostgreSQL migrations, Docker Engine check, managed-server reconciliation, host and per-server resource metrics, capacity accounting, server CRUD with stored definitions, container lifecycle operations, CPU/RAM limits, storage usage monitoring with alerts, SSE server log streaming with tail history and filters, a console command endpoint using `docker exec`, player moderation and server file endpoints, and a live Vue 3 dashboard, console view, players view, and files view with English i18n. First-run admin setup, sessions, CSRF protection, rate limiting, and security headers are included. Multi-stage Dockerfile and Compose files are included. See [architecture](docs/architecture.md) and [decisions](docs/decisions.md).
 
 ## Requirements
 
@@ -76,6 +76,10 @@ Console commands run through the unmodified image's `/usr/local/bin/mc-send-to-c
 ### Players and moderation
 
 Open a server's **Players** from the dashboard at `/servers/:id/players`. The view shows online players (while running), the whitelist, operators, banned players, and banned IPs, with kick/remove/pardon actions per entry and forms to whitelist, op, ban, or ban an IP, with an optional ban reason. Actions follow the server state: while running they go through the server console, and while stopped they edit the server's data files directly (player names are resolved to UUIDs from the server's own cache or a profile lookup), so whitelist and bans can be prepared before the first start. All actions are idempotent.
+
+### Server files
+
+Open a server's **Files** from the dashboard at `/servers/:id/files` to browse its data directory, edit text files (saves are protected against overwriting changes made since the file was opened), download any file including binaries, and upload files into the current folder. Paths cannot escape the data directory and links inside it are not followed. Edits and uploads do not restart the server; configuration changes typically apply at the next start.
 
 ### Run with Docker
 
