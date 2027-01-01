@@ -172,6 +172,10 @@ function openConsole(id: number): void {
   void router.push({ name: 'server-console', params: { id } })
 }
 
+function openPlayers(id: number): void {
+  void router.push({ name: 'server-players', params: { id } })
+}
+
 function createServer(): void {
   void router.push({ name: 'server-create' })
 }
@@ -418,6 +422,14 @@ onUnmounted(() => {
                   @click="openConsole(server.id)"
                 >
                   {{ t('servers.actions.console') }}
+                </v-btn>
+                <v-btn
+                  size="small"
+                  variant="text"
+                  data-action="players"
+                  @click="openPlayers(server.id)"
+                >
+                  {{ t('servers.actions.players') }}
                 </v-btn>
                 <v-btn
                   size="small"
