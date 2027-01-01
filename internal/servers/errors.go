@@ -57,6 +57,18 @@ func ErrorCode(err error) string {
 		return "invalid_moderation"
 	case errors.Is(err, ErrPlayerUnknown):
 		return "player_unknown"
+	case errors.Is(err, ErrInvalidFileRequest), errors.Is(err, docker.ErrInvalidServerFilePath):
+		return "invalid_file_request"
+	case errors.Is(err, ErrFileNotFound), errors.Is(err, docker.ErrServerFileNotFound):
+		return "file_not_found"
+	case errors.Is(err, ErrFileChanged):
+		return "file_changed"
+	case errors.Is(err, ErrFileTooLarge), errors.Is(err, docker.ErrServerFileTooLarge):
+		return "file_too_large"
+	case errors.Is(err, ErrBinaryFile):
+		return "binary_file"
+	case errors.Is(err, docker.ErrServerSymlink):
+		return "symlink_not_allowed"
 	case errors.Is(err, ErrContainerNotFound), errors.Is(err, docker.ErrContainerNotFound):
 		return "container_not_found"
 	case errors.Is(err, docker.ErrNotOwned):

@@ -172,6 +172,16 @@ body {
   gap: 0.5rem;
 }
 
+.memory-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+}
+
+.memory-row .v-text-field {
+  flex: 1;
+}
+
 .env-section {
   margin-top: 0.5rem;
 }

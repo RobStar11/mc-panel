@@ -151,7 +151,7 @@ onMounted(() => {
           {{ stateLabel }}
         </p>
       </div>
-      <v-btn variant="text" @click="backToDashboard">{{ t('players.back') }}</v-btn>
+      <v-btn variant="tonal" prepend-icon="mdi-arrow-left" @click="backToDashboard">{{ t('players.back') }}</v-btn>
     </header>
 
     <p v-if="serverId === null" class="error" role="alert">

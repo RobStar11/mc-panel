@@ -1,6 +1,6 @@
 # Architecture
 
-Current implementation through M5. Feature domains are added as milestones are implemented.
+Current implementation through M6. Feature domains are added as milestones are implemented.
 
 ## Repository layout
 
@@ -15,7 +15,7 @@ internal/auth/       users, password hashing, and sessions
 internal/config/     flags and environment configuration
 internal/database/   connections and embedded migrations
 internal/docker/     Docker Engine client: containers, logs, console exec, and server data files
-internal/httpapi/    HTTP routes, auth middleware, health, dashboard, server, log stream, console, players, and operation endpoints, embedded frontend serving
+internal/httpapi/    HTTP routes, auth middleware, health, dashboard, server, log stream, console, players, files, and operation endpoints, embedded frontend serving
 internal/monitor/    Docker reconciliation, host and volume metrics, capacity, and dashboard event fan-out
 internal/servers/    server definitions, validation, store, lifecycle service, and operation manager
 migrations/          SQL migrations per engine (sqlite, postgres)
@@ -94,6 +94,10 @@ The frontend adds a `/servers/:id/console` view linked from each dashboard serve
 `GET /api/v1/servers/{id}/players` returns `{running, online, whitelist, ops, bannedPlayers, bannedIps}`. The four lists are read from the standard `/data` JSON files inside the container through the Docker copy API (`CopyFromContainer`, tar extraction, 1 MiB cap, fixed paths under `/data`) with the usual ownership checks; missing files read as empty lists. When the server is running, the online list comes from issuing the vanilla `list` console command and polling recent logs for the newest `players online:` line.
 
 `POST /api/v1/servers/{id}/moderation` applies one idempotent action (`kick`, `op`, `deop`, `whitelist_add`, `whitelist_remove`, `ban`, `pardon`, `ban_ip`, `pardon_ip`) with `{action, target, reason?}`. The action follows server state (decision D23): running servers receive the equivalent console command through the M4 exec transport; stopped servers get their `/data` JSON files rewritten, with player UUIDs resolved from `usercache.json` or PlayerDB and `white-list=true` ensured in `server.properties` on whitelist additions. Writes go through `CopyToContainer` as a tar entry owned by the container `UID`/`GID`. Validation (Minecraft username shape, `netip` parsing, single-line reason up to 200 characters) and the no-content-logging rule match the console endpoints. The frontend adds a `/servers/:id/players` view linked from each dashboard server card, with per-list remove/pardon/kick actions, add forms for players and IPs, a shared optional ban reason, and refresh after every action. No database migration or new frontend dependencies are required.
+
+## Server files
+
+`GET /api/v1/servers/{id}/files?path=` lists one level of the data directory as `{path, entries:[{path,name,dir,size,symlink}], truncated}` from a throwaway read-only helper container running `find -maxdepth 1` over the data volume, with capped output (decision D24). `GET .../files/content?path=` returns editable text (valid UTF-8, no NUL, 1 MiB cap) with its SHA-256; `PUT .../files/content` requires the matching hash and returns `409 file_changed` on stale saves, with the empty-content hash creating new files. `GET .../files/download?path=` streams any file up to 64 MiB as an octet-stream attachment. `POST .../files/upload` accepts multipart `path` (target directory) plus `file`, capped at 64 MiB before reading, and overwrites existing files; nested uploads carry parent directory entries in the tar. All operations stat-check every path component and reject symlink components (`symlink_not_allowed`), validate paths segment by segment inside `/data`, reuse the container ownership checks, and never log file contents. The frontend adds a `/servers/:id/files` view linked from each dashboard server card: current-folder listing with up/refresh, text editor with save, binary notice with download, per-entry downloads, and upload into the current folder. No database migration or new frontend dependencies are required.
 
 ## Frontend
 

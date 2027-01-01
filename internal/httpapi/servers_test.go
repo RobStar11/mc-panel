@@ -47,6 +47,22 @@ type fakeServerService struct {
 	playersErr     error
 	moderationErr  error
 	lastModeration servers.ModerationInput
+
+	filesListing   servers.FileListing
+	listFilesErr   error
+	textFile       servers.TextFile
+	readTextErr    error
+	writeTextErr   error
+	downloadBytes  []byte
+	downloadName   string
+	downloadErr    error
+	uploadErr      error
+	lastFilePath   string
+	lastTextBody   string
+	lastTextSHA    string
+	lastUploadDir  string
+	lastUploadName string
+	lastUploadData []byte
 }
 
 func (f *fakeServerService) record(name string) {
@@ -164,6 +180,45 @@ func (f *fakeServerService) Moderate(ctx context.Context, id int64, input server
 	f.lastID = id
 	f.lastModeration = input
 	return f.moderationErr
+}
+
+func (f *fakeServerService) ListFiles(ctx context.Context, id int64, path string) (servers.FileListing, error) {
+	f.record("list_files")
+	f.lastID = id
+	f.lastFilePath = path
+	return f.filesListing, f.listFilesErr
+}
+
+func (f *fakeServerService) ReadTextFile(ctx context.Context, id int64, path string) (servers.TextFile, error) {
+	f.record("read_text")
+	f.lastID = id
+	f.lastFilePath = path
+	return f.textFile, f.readTextErr
+}
+
+func (f *fakeServerService) WriteTextFile(ctx context.Context, id int64, path, content, sha string) error {
+	f.record("write_text")
+	f.lastID = id
+	f.lastFilePath = path
+	f.lastTextBody = content
+	f.lastTextSHA = sha
+	return f.writeTextErr
+}
+
+func (f *fakeServerService) DownloadFile(ctx context.Context, id int64, path string) ([]byte, string, error) {
+	f.record("download")
+	f.lastID = id
+	f.lastFilePath = path
+	return f.downloadBytes, f.downloadName, f.downloadErr
+}
+
+func (f *fakeServerService) UploadFile(ctx context.Context, id int64, dir, filename string, content []byte) error {
+	f.record("upload")
+	f.lastID = id
+	f.lastUploadDir = dir
+	f.lastUploadName = filename
+	f.lastUploadData = content
+	return f.uploadErr
 }
 
 func testServersRouter(t *testing.T, svc ServerService) (http.Handler, *sqlx.DB) {

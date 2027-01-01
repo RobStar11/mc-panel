@@ -176,6 +176,10 @@ function openPlayers(id: number): void {
   void router.push({ name: 'server-players', params: { id } })
 }
 
+function openFiles(id: number): void {
+  void router.push({ name: 'server-files', params: { id } })
+}
+
 function createServer(): void {
   void router.push({ name: 'server-create' })
 }
@@ -430,6 +434,14 @@ onUnmounted(() => {
                   @click="openPlayers(server.id)"
                 >
                   {{ t('servers.actions.players') }}
+                </v-btn>
+                <v-btn
+                  size="small"
+                  variant="text"
+                  data-action="files"
+                  @click="openFiles(server.id)"
+                >
+                  {{ t('servers.actions.files') }}
                 </v-btn>
                 <v-btn
                   size="small"

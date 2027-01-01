@@ -48,6 +48,7 @@ const eulaAccepted = ref(false)
 const hostPort = ref('25565')
 const cpuLimit = ref('')
 const memoryLimit = ref('')
+const memoryUnit = ref<'MiB' | 'GiB'>('MiB')
 const storageLimit = ref('')
 const envRows = ref<EnvRow[]>([])
 
@@ -79,7 +80,13 @@ function removeEnvRow(index: number): void {
 
 function buildInput(): ServerInput | null {
   const cpu = parseFinite(cpuLimit.value)
-  const memoryMiB = parseFinite(memoryLimit.value)
+  const memoryRaw = parseFinite(memoryLimit.value)
+  const memoryMiB =
+    memoryRaw === null || memoryRaw === 'invalid'
+      ? memoryRaw
+      : memoryUnit.value === 'GiB'
+        ? memoryRaw * 1024
+        : memoryRaw
   const storageGiB = parseFinite(storageLimit.value)
   if (cpu === 'invalid' || memoryMiB === 'invalid' || storageGiB === 'invalid') {
     errorCode.value = 'invalid_limits'
@@ -124,6 +131,7 @@ async function loadServer(): Promise<void> {
     )
     hostPort.value = String(primary?.hostPort ?? 25565)
     cpuLimit.value = formatOptional(server.cpuLimitCores)
+    memoryUnit.value = 'MiB'
     memoryLimit.value = formatOptional(
       server.memoryLimitBytes === null ? null : server.memoryLimitBytes / MIB,
     )
@@ -188,7 +196,7 @@ onUnmounted(() => {
   <section class="server-form-page">
     <header class="page-header">
       <h1>{{ isEdit ? t('servers.editTitle') : t('servers.createTitle') }}</h1>
-      <v-btn variant="text" @click="backToDashboard">{{ t('servers.back') }}</v-btn>
+      <v-btn variant="tonal" prepend-icon="mdi-arrow-left" @click="backToDashboard">{{ t('servers.back') }}</v-btn>
     </header>
 
     <p v-if="loading" class="muted" role="status">{{ t('servers.loading') }}</p>
@@ -238,14 +246,26 @@ onUnmounted(() => {
             :label="t('servers.cpuLimit')"
             density="comfortable"
           />
-          <v-text-field
-            v-model="memoryLimit"
-            name="memory_limit"
-            type="number"
-            min="0"
-            :label="t('servers.memoryLimit')"
-            density="comfortable"
-          />
+          <div class="memory-row">
+            <v-text-field
+              v-model="memoryLimit"
+              name="memory_limit"
+              type="number"
+              :min="memoryUnit === 'GiB' ? '0.5' : '512'"
+              :label="t('servers.memoryLimit')"
+              density="comfortable"
+            />
+            <v-btn-toggle
+              v-model="memoryUnit"
+              mandatory
+              density="comfortable"
+              variant="outlined"
+              :aria-label="t('servers.memoryUnit')"
+            >
+              <v-btn value="MiB" data-memory-unit="MiB">{{ t('dashboard.byteUnits.mebibyte') }}</v-btn>
+              <v-btn value="GiB" data-memory-unit="GiB">{{ t('dashboard.byteUnits.gibibyte') }}</v-btn>
+            </v-btn-toggle>
+          </div>
           <v-text-field
             v-model="storageLimit"
             name="storage_limit"
@@ -266,6 +286,7 @@ onUnmounted(() => {
 
           <section class="env-section">
             <h2 class="section-title">{{ t('servers.env') }}</h2>
+            <p class="muted">{{ t('servers.envHint') }}</p>
             <div v-for="(row, index) in envRows" :key="index" class="env-row">
               <v-text-field
                 v-model="row.key"
@@ -296,7 +317,7 @@ onUnmounted(() => {
           <p v-if="errorCode" class="error" role="alert">{{ errorMessage }}</p>
 
           <div class="form-actions">
-            <v-btn variant="text" @click="backToDashboard">{{ t('servers.back') }}</v-btn>
+            <v-btn variant="tonal" prepend-icon="mdi-arrow-left" @click="backToDashboard">{{ t('servers.back') }}</v-btn>
             <v-btn type="submit" color="primary" :loading="saving" :disabled="saving">
               {{ saving ? t('servers.saving') : isEdit ? t('servers.save') : t('servers.createButton') }}
             </v-btn>

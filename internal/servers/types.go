@@ -29,6 +29,11 @@ var (
 	ErrConsoleUnavailable   = errors.New("console unavailable")
 	ErrInvalidModeration    = errors.New("invalid moderation action")
 	ErrPlayerUnknown        = errors.New("player could not be resolved")
+	ErrInvalidFileRequest   = errors.New("invalid file request")
+	ErrFileNotFound         = errors.New("server file not found")
+	ErrFileChanged          = errors.New("server file changed")
+	ErrFileTooLarge         = errors.New("server file too large")
+	ErrBinaryFile           = errors.New("server file is binary")
 )
 
 // Port is one distinct host-to-container port mapping.

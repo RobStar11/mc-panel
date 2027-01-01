@@ -72,6 +72,11 @@ func NewRouter(deps Deps) http.Handler {
 				r.Post("/servers/{id}/console", serversAPI.console)
 				r.Get("/servers/{id}/players", serversAPI.players)
 				r.Post("/servers/{id}/moderation", serversAPI.moderation)
+				r.Get("/servers/{id}/files", serversAPI.listFiles)
+				r.Get("/servers/{id}/files/content", serversAPI.readTextFile)
+				r.Put("/servers/{id}/files/content", serversAPI.writeTextFile)
+				r.Get("/servers/{id}/files/download", serversAPI.downloadFile)
+				r.Post("/servers/{id}/files/upload", serversAPI.uploadFile)
 				r.Get("/operations/{id}", serversAPI.operation)
 			})
 

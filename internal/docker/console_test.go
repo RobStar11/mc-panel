@@ -24,6 +24,7 @@ func writeInspect(w http.ResponseWriter, serverID int64, state container.Contain
 			Status: state,
 		},
 		Config: &container.Config{
+			Image: "itzg/minecraft-server:latest",
 			Labels: map[string]string{
 				LabelManaged:  "true",
 				LabelServerID: strings.TrimSpace(strings.TrimPrefix(ServerContainerName(serverID), "mc-panel-")),

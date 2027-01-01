@@ -201,7 +201,7 @@ onUnmounted(() => {
           {{ server.name }} — {{ serverStateLabel }}
         </p>
       </div>
-      <v-btn variant="text" @click="backToDashboard">{{ t('console.back') }}</v-btn>
+      <v-btn variant="tonal" prepend-icon="mdi-arrow-left" @click="backToDashboard">{{ t('console.back') }}</v-btn>
     </header>
 
     <p v-if="serverId === null" class="error" role="alert">
