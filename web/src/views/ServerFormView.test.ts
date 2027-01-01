@@ -82,6 +82,20 @@ describe('ServerFormView', () => {
     expect(fetch).not.toHaveBeenCalled()
   })
 
+  it('explains env vars and shows the memory minimum error from the API', async () => {
+    vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ error: 'invalid_limits' }, 400))
+    const wrapper = mountView()
+
+    expect(wrapper.text()).toContain('GAMEMODE=creative')
+    await wrapper.find('input[name="name"]').setValue('Survival')
+    await wrapper.find('input[name="memory_limit"]').setValue('256')
+    await wrapper.find('input[name="eula"]').setValue(true)
+    await wrapper.find('form').trigger('submit')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('at least 512 MiB')
+  })
+
   it('creates a server with limits, ports, env vars, and polls the operation', async () => {
     vi.useFakeTimers()
     vi.mocked(fetch)

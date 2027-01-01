@@ -188,7 +188,7 @@ onUnmounted(() => {
   <section class="server-form-page">
     <header class="page-header">
       <h1>{{ isEdit ? t('servers.editTitle') : t('servers.createTitle') }}</h1>
-      <v-btn variant="text" @click="backToDashboard">{{ t('servers.back') }}</v-btn>
+      <v-btn variant="tonal" prepend-icon="mdi-arrow-left" @click="backToDashboard">{{ t('servers.back') }}</v-btn>
     </header>
 
     <p v-if="loading" class="muted" role="status">{{ t('servers.loading') }}</p>
@@ -242,7 +242,7 @@ onUnmounted(() => {
             v-model="memoryLimit"
             name="memory_limit"
             type="number"
-            min="0"
+            min="512"
             :label="t('servers.memoryLimit')"
             density="comfortable"
           />
@@ -266,6 +266,7 @@ onUnmounted(() => {
 
           <section class="env-section">
             <h2 class="section-title">{{ t('servers.env') }}</h2>
+            <p class="muted">{{ t('servers.envHint') }}</p>
             <div v-for="(row, index) in envRows" :key="index" class="env-row">
               <v-text-field
                 v-model="row.key"
@@ -296,7 +297,7 @@ onUnmounted(() => {
           <p v-if="errorCode" class="error" role="alert">{{ errorMessage }}</p>
 
           <div class="form-actions">
-            <v-btn variant="text" @click="backToDashboard">{{ t('servers.back') }}</v-btn>
+            <v-btn variant="tonal" prepend-icon="mdi-arrow-left" @click="backToDashboard">{{ t('servers.back') }}</v-btn>
             <v-btn type="submit" color="primary" :loading="saving" :disabled="saving">
               {{ saving ? t('servers.saving') : isEdit ? t('servers.save') : t('servers.createButton') }}
             </v-btn>

@@ -184,7 +184,7 @@ onMounted(() => {
           {{ t('files.currentFolder') }}: <code>{{ currentPath || '/' }}</code>
         </p>
       </div>
-      <v-btn variant="text" @click="backToDashboard">{{ t('files.back') }}</v-btn>
+      <v-btn variant="tonal" prepend-icon="mdi-arrow-left" @click="backToDashboard">{{ t('files.back') }}</v-btn>
     </header>
 
     <p v-if="serverId === null" class="error" role="alert">
